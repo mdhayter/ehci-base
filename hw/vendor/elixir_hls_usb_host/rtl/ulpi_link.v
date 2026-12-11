@@ -1,3 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Masahiro (github.com/masahiro-999)
+// SPDX-License-Identifier: Apache-2.0
+//
+// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/ulpi_link.v at
+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
+// header lines were added. See hw/vendor/README.md.
+//
 // ulpi_link.v — ULPI link layer for the USB3300 (ULPI_CLK = 60 MHz from the PHY's CLKOUT).
 //
 // Everything here runs on the ULPI clock. All bus timing is relative to the rising edge

@@ -1,3 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Masahiro (github.com/masahiro-999)
+// SPDX-License-Identifier: Apache-2.0
+//
+// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_hs_chirp.v at
+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
+// header lines were added. See hw/vendor/README.md.
+//
 // usb_hs_chirp.v — host side of the USB 2.0 high-speed detection handshake (§7.1.7.5).
 //
 // While the host drives reset (SE0) a high-speed device answers with chirp K (1-7 ms). The

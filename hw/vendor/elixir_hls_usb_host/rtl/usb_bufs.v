@@ -1,3 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Masahiro (github.com/masahiro-999)
+// SPDX-License-Identifier: Apache-2.0
+//
+// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_bufs.v at
+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
+// header lines were added. See hw/vendor/README.md.
+//
 // usb_bufs.v — packet buffers between the CPU (sys clock, 32-bit words) and the USB
 // transaction engine (ULPI clock, bytes). 512 bytes each way, little-endian byte order
 // (byte n = word n/4, bits 8*(n%4) +: 8).

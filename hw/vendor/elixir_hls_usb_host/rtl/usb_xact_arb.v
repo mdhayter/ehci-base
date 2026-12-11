@@ -1,3 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Masahiro (github.com/masahiro-999)
+// SPDX-License-Identifier: Apache-2.0
+//
+// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_xact_arb.v at
+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
+// header lines were added. See hw/vendor/README.md.
+//
 // usb_xact_arb.v — shares usb_xact between the isochronous OUT engine, the CPU (one command at a
 // time) and the bulk IN engine (ULPI clock), in that order of priority; the bulk engine keeps the
 // bus busy otherwise. The owner of the running transaction gets its done pulse and its received bytes

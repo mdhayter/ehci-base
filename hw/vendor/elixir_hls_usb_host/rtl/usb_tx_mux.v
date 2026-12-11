@@ -1,3 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Masahiro (github.com/masahiro-999)
+// SPDX-License-Identifier: Apache-2.0
+//
+// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_tx_mux.v at
+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
+// header lines were added. See hw/vendor/README.md.
+//
 // usb_tx_mux.v — shares ulpi_link's transmit port between packet sources.
 // Priority (at packet boundaries only): 0 = chirp, 1 = SOF, 2 = transactions.
 // Once a source's first byte (TXCMD) is taken, it owns the port until tx_done / tx_abort.

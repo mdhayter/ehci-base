@@ -1,3 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Masahiro (github.com/masahiro-999)
+// SPDX-License-Identifier: Apache-2.0
+//
+// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_sof.v at
+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
+// header lines were added. See hw/vendor/README.md.
+//
 // usb_sof.v — high-speed SOF generator (one SOF per 125 us microframe).
 //
 // SOF token on ULPI: TXCMD 0x45 (TX CMD 01 + PID[3:0] = 0101), then two bytes
