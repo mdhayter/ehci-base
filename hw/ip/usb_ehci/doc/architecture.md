@@ -106,7 +106,7 @@ The design does not depend on the ratio otherwise.
 The registers are described in [`usb_ehci.hjson`](../data/usb_ehci.hjson) and documented in [registers.md](registers.md).
 There is one TL-UL device port with two regions:
 
-- At 0x0, Pavona's standard registers (`INTR_STATE`, `INTR_ENABLE`, `INTR_TEST`, `ALERT_TEST`) and the block's own (`STATUS`, `BUILD_CONFIG`, `DMA_ERR_ADDR`).
+- At 0x0, Pavona's standard registers (`INTR_STATE`, `INTR_ENABLE`, `INTR_TEST`, `ALERT_TEST`) and the block's own (`STATUS`, `BUILD_CONFIG`, `DMA_ERR_ADDR`, and the PHY registers `PHY_STATUS`, `PHY_CTRL` and `PHY_ACC_<n>`).
 - At 0x1000, the EHCI registers at their EHCI offsets: the capability registers, then the operational registers at `CAPLENGTH` = 0x20.
   An EHCI driver is given the block's base + 0x1000 as the controller's base.
 
@@ -386,18 +386,30 @@ The adapter owns the PHY's standard registers (Function Control, Interface Contr
 
 PHY tuning (high-speed drive strength and eye shape, in vendor-specific registers) depends on the PHY and the board, and may differ from port to port.
 It is not built into the hardware: firmware provides it.
-`usb_ehci` therefore has a per-port PHY register access path in its own register space at 0x0 (not the EHCI space), to the PHY adapter by a sideband outside UTMI+:
+`usb_ehci` therefore has a PHY register access path in its own register space at 0x0 (not the EHCI space), one register per port, to the PHY adapter by a sideband outside UTMI+:
 
+- **`PHY_ACC_<n>`:** one access at a time per port, laid out like Synopsys DWC3's `GUSB2PHYACC`: `DATA` [7:0], `EXT_ADDR` [15:8], `ADDR` [21:16], `WRITE` [22], `BUSY` [23], `DONE` [24], `GO` [25], and our own `ERR` [27:26].
+  Software writes the address, data, `WRITE` and `GO` in one write and polls `BUSY`.
 - **Reads** of any register, for example the vendor and product ID during bring-up.
-- **Writes** to the vendor-specific registers only; the adapter refuses writes to the registers it owns.
-- **When:** the adapter serves an access only while its port is idle, as it does its own register writes.
+- **Writes** only to the scratch register (0x16 to 0x18) and the vendor-specific registers (0x30 to 0x3F, and extended addresses 0x80 to 0xFF).
+  The adapter refuses a write to any other register, which it owns, and reports `ERR` = `REFUSED`.
+  The scratch register is allowed because Linux's ULPI bus checks the interface by writing and reading it before it binds a PHY driver.
+- **Extended addresses:** `ADDR` = 0x2F with the address in `EXT_ADDR`, as in ULPI and DWC3; the TUSB1210's tuning is at 0x80.
+- **When:** the adapter serves an access only while its port is idle between transactions, as it does its own register writes.
+  With the PHY's clock stopped (reset, low power mode or no power) the access ends at once with `ERR` = `NO_CLOCK`, and an access the PHY does not complete ends with `ERR` = `TIMEOUT`, so software never waits for ever.
+- **`PHY_CTRL.RESET`:** holds a port's PHY in reset, through the chip level's reset pin.
+- **`PHY_STATUS`:** each PHY's clock running (`CLK_RUNNING`), and the sticky `LOST` bit, with the `phy_lost` interrupt, for a PHY whose clock stopped when the controller had neither reset it nor put it in low power mode.
 - **After a PHY reset** the tuning is lost, and firmware writes it again (see [What resets the PHY](#what-resets-the-phy)).
 - **On an ASIC** the chip-level glue maps the same requests to the PHY macro's own tuning inputs or control port.
 
+**Software.**
+Boot firmware, TinyUSB and U-Boot write `PHY_ACC_<n>` directly.
+For Linux, a small platform driver registers each port with Linux's ULPI bus (`ulpi_register_interface`), with read and write functions copied from `drivers/usb/dwc3/ulpi.c`.
+The ULPI bus reads the PHY's IDs and binds its driver: for the TUSB1210, `phy-tusb1210`, which writes `VENDOR_SPECIFIC2` from the device-tree properties `ihstx`, `zhsdrv` and `datapolarity`.
+So the tuning for each board and port lives in the device tree.
+
 Charger detection (USB Battery Charging 1.2) also uses vendor-specific PHY registers.
 It matters for a USB-C port that powers or charges the system, not for the host ports on the current FPGA boards, and would use the same access path.
-
-The registers and the sideband are not yet in `usb_ehci.hjson`.
 
 #### What resets the PHY
 
@@ -417,7 +429,7 @@ The TUSB1210's registers, the vendor ones included, return to their defaults whe
   If the PHY stops answering, the adapter reports it and software decides what to do.
 - **Loss of the PHY's power** is the one reset software does not cause: a supply glitch, or a PHY powered separately from the chip.
   The adapter sees the PHY's clock stop and restart, with `DIR` high while the PHY starts.
-  It sets a sticky status bit and raises an interrupt; the port's state is lost anyway, and firmware writes the tuning again before it powers the port.
+  It sets `PHY_STATUS.LOST` and raises the `phy_lost` interrupt; the port's state is lost anyway, and firmware writes the tuning again before it powers the port.
   On the current boards the PHY shares the board's supply, so this means the whole board browned out.
 
 The TUSB1210's tuning (`ZHSDRV`, high-speed output impedance, and `IHSTX`, drive strength, in `VENDOR_SPECIFIC2`) is at address 0x80, beyond ULPI's 6-bit immediate addresses, so the access path must use ULPI's extended register addressing.
@@ -584,7 +596,7 @@ No estimate is given yet for `usb_ehci` itself; the first will come from synthes
 - `HCCPARAMS.IST`: whether one microframe ahead is enough for the schedule engine to fetch an iTD or siTD in time, given DRAM latency in Mocha.
 - The DMA's outstanding read depth, from a measurement of DRAM latency in Mocha (see [DMA engine](#dma-engine)).
 - The source of `clk_usb_i` on an ASIC (the PHY macro's clock) and its relation to the bus clock.
-- The register layout of PHY register access, and the status bit and interrupt for loss of the PHY's power (see [What resets the PHY](#what-resets-the-phy)).
+- Whether an access to a PHY in low power mode should wake it (as ChipIdea's ULPI viewport does) rather than end with `ERR` = `NO_CLOCK`.
 - Whether to keep the vendored `hw/vendor/elixir_hls_usb_host` once the rewrite is checked, or drop it before going upstream (see [the vendored copy](#the-vendored-copy)).
 
 ## References

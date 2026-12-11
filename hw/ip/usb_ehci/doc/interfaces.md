@@ -31,6 +31,7 @@ Referring to the [Comportable guideline for peripheral device functionality](../
 | Interrupt Name   | Type   | Description                                                                                                                                         |
 |:-----------------|:-------|:----------------------------------------------------------------------------------------------------------------------------------------------------|
 | ehci             | Status | The controller's interrupt: any USBSTS interrupt bit (USBINT, USBERRINT, PCD, FLR, HSE, IAA) that is set and enabled in USBINTR. Cleared in USBSTS. |
+| phy_lost         | Status | A port's PHY lost its power or reset itself: any PHY_STATUS.LOST bit is set. Cleared in PHY_STATUS.                                                 |
 
 ## Security Alerts
 

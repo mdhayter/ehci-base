@@ -20,7 +20,8 @@ The [architecture](doc/architecture.md) describes how it is to be built.
 - UTMI+ Level 3 PHY interface per port, with a ULPI adapter for an external PHY; the PHY must have the full- and low-speed serial mode for the companion.
 - A packet buffer of 1024-byte slots shared by the ports and both directions (parameter `NumSlots`, default 4).
 - No high-bandwidth isochronous or interrupt endpoints (one packet per microframe).
-- One status interrupt for the EHCI interrupt sources, and a fatal alert for bus integrity errors.
+- Software access to each port's PHY registers (`PHY_ACC_<n>`, laid out like DWC3's `GUSB2PHYACC`), for PHY tuning by firmware or Linux's ULPI bus; writes only to the scratch and vendor-specific registers.
+- Two status interrupts, for the EHCI interrupt sources and for a PHY that lost its power, and a fatal alert for bus integrity errors.
 
 ## Description
 

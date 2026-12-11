@@ -95,6 +95,13 @@
             '''
       type: "status"
     }
+    { name: "phy_lost",
+      desc: '''
+            A port's PHY lost its power or reset itself: any PHY_STATUS.LOST bit is set.
+            Cleared in PHY_STATUS.
+            '''
+      type: "status"
+    }
   ],
   alert_list: [
     { name: "fatal_fault",
@@ -278,6 +285,123 @@
           resval: "0"
         }
       ]
+    }
+
+    // PHY register access, one register per port (see ../doc/architecture.md, "PHY register
+    // access"). The layout of PHY_ACC follows Synopsys DWC3's GUSB2PHYACC, so that a driver for
+    // Linux's ULPI bus is a copy of dwc3/ulpi.c.
+    { name: "PHY_STATUS",
+      desc: '''
+            Each port's PHY, synchronised to clk_i.
+            Bits for ports above NumPorts read 0.
+            ''',
+      swaccess: "ro",
+      hwaccess: "hwo",
+      // Set by the PHYs: the value depends on what is attached.
+      tags: ["excl:CsrAllTests:CsrExclCheck"],
+      fields: [
+        { bits: "7:0",
+          name: "clk_running",
+          desc: "The PHY's clock runs: bit n - 1 for port n. 0 while the PHY is in reset or in low power mode, or has no power.",
+          resval: "0"
+        }
+        { bits: "15:8",
+          name: "lost",
+          desc: '''
+                The PHY's clock stopped while it was neither held in reset (PHY_CTRL.RESET) nor put in low power mode by the controller: bit 7 + n for port n.
+                The PHY has lost its power or reset itself, and its registers, the tuning included, are back at their defaults.
+                Write 1 to clear.
+                ''',
+          swaccess: "rw1c",
+          resval: "0"
+        }
+      ]
+    }
+    { name: "PHY_CTRL",
+      desc: "Each port's PHY reset.",
+      swaccess: "rw",
+      hwaccess: "hro",
+      fields: [
+        { bits: "7:0",
+          name: "reset",
+          desc: '''
+                Hold the port's PHY in reset while 1: bit n - 1 for port n.
+                The chip level drives the PHY's reset pin from it.
+                Hold it for at least the PHY's minimum reset time, then wait for PHY_STATUS.CLK_RUNNING; the PHY's registers are then at their defaults.
+                ''',
+          resval: "0"
+        }
+      ]
+    }
+    { multireg: {
+        name: "PHY_ACC",
+        desc: '''
+              Access to the PHY's registers, one per port: PHY_ACC_0 for port 1, PHY_ACC_1 for port 2, and so on.
+              Write the address, the data (for a write), WRITE and GO = 1 in one write; poll until BUSY reads 0, then read DONE, ERR and (for a read) DATA.
+              Writes are allowed only to the scratch register (0x16 to 0x18) and the vendor-specific registers (0x30 to 0x3F, and extended addresses 0x80 to 0xFF); the controller owns the others.
+              Registers for ports above NumPorts read 0 and ignore writes.
+              ''',
+        count: "MaxPorts",
+        cname: "PORT",
+        swaccess: "rw",
+        hwaccess: "hrw",
+        hwext: "true",
+        hwqe: "true",
+        // BUSY, DONE, ERR and DATA follow the access in the PHY.
+        tags: ["excl:CsrAllTests:CsrExclCheck"],
+        fields: [
+          { bits: "7:0",
+            name: "data",
+            desc: "For a write, the value to write. After a read, the value read.",
+            resval: "0"
+          }
+          { bits: "15:8",
+            name: "ext_addr",
+            desc: "The extended register address, used when ADDR is 0x2F (ULPI's extended register access).",
+            resval: "0"
+          }
+          { bits: "21:16",
+            name: "addr",
+            desc: "The register address, 0x00 to 0x3F; 0x2F selects the extended address in EXT_ADDR.",
+            resval: "0"
+          }
+          { bits: "22",
+            name: "write",
+            desc: "1: write DATA to the register. 0: read it.",
+            resval: "0"
+          }
+          { bits: "23",
+            name: "busy",
+            desc: "The access is in progress; the controller waits for the port to be idle between transactions, then runs it. Writes to this register are ignored while BUSY is 1.",
+            swaccess: "ro",
+            resval: "0"
+          }
+          { bits: "24",
+            name: "done",
+            desc: "The last access has ended, with the result in ERR. Cleared when an access starts.",
+            swaccess: "ro",
+            resval: "0"
+          }
+          { bits: "25",
+            name: "go",
+            desc: "Write 1 to start the access. Reads 0.",
+            swaccess: "r0w1c",
+            resval: "0"
+          }
+          { bits: "27:26",
+            name: "err",
+            desc: "The result of the last access.",
+            swaccess: "ro",
+            resval: "0",
+            enum: [
+              { value: "0", name: "ok", desc: "The access completed." }
+              { value: "1", name: "refused", desc: "A write to a register the controller owns; nothing was written." }
+              { value: "2", name: "no_clock", desc: "The PHY's clock is not running (reset, low power mode or no power); nothing was accessed." }
+              { value: "3", name: "timeout", desc: "The PHY did not complete the access in time." }
+            ]
+          }
+        ]
+      }
     }
 
     // EHCI 1.0 registers, at their EHCI offsets from 0x1000. Software (the EHCI driver) uses

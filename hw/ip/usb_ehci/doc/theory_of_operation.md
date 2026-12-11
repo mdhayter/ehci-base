@@ -24,7 +24,7 @@ The [architecture](architecture.md) describes each part and the reasons for this
 
 The block's registers are in two regions of its TL-UL device port.
 
-- 0x0000: Pavona's standard interrupt and alert registers, then `STATUS`, `BUILD_CONFIG` and `DMA_ERR_ADDR`.
+- 0x0000: Pavona's standard interrupt and alert registers, then `STATUS`, `BUILD_CONFIG`, `DMA_ERR_ADDR`, and the PHY registers `PHY_STATUS`, `PHY_CTRL` and `PHY_ACC_<n>` (one per port).
 - 0x1000: the EHCI capability registers, and the operational registers at 0x1020 (`CAPLENGTH` is 0x20).
   An EHCI driver uses 0x1000 as the controller's base.
 
@@ -97,9 +97,10 @@ An error response to a DMA access sets `USBSTS.HSE` (Host System Error), records
 
 ### Interrupts
 
-The block has one interrupt, `ehci`, a status interrupt.
-It is asserted while any `USBSTS` interrupt bit is set and enabled in `USBINTR`, and software clears it by clearing those bits in `USBSTS`.
-The sources are:
+The block has two status interrupts.
+`phy_lost` is asserted while any `PHY_STATUS.LOST` bit is set: a port's PHY lost its power or reset itself, so its tuning must be written again; software clears it by clearing those bits.
+`ehci` is asserted while any `USBSTS` interrupt bit is set and enabled in `USBINTR`, and software clears it by clearing those bits in `USBSTS`.
+The sources of `ehci` are:
 
 #### usbint
 

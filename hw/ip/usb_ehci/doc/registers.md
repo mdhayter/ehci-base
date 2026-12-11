@@ -12,6 +12,16 @@
 | usb_ehci.[`STATUS`](#status)                     | 0x10     |        4 | Bring-up status, synchronised to clk_i: the PHY side, and each port's power, overcurrent and owner.                                  |
 | usb_ehci.[`BUILD_CONFIG`](#build_config)         | 0x14     |        4 | The block's build configuration, for software: the parameters, which the top or the chip level sets per instance.                    |
 | usb_ehci.[`DMA_ERR_ADDR`](#dma_err_addr)         | 0x18     |        4 | The address of the first DMA access that received an error response since USBSTS.HSE was last cleared.                               |
+| usb_ehci.[`PHY_STATUS`](#phy_status)             | 0x1c     |        4 | Each port's PHY, synchronised to clk_i.                                                                                              |
+| usb_ehci.[`PHY_CTRL`](#phy_ctrl)                 | 0x20     |        4 | Each port's PHY reset.                                                                                                               |
+| usb_ehci.[`PHY_ACC_0`](#phy_acc)                 | 0x24     |        4 | Access to the PHY's registers, one per port: PHY_ACC_0 for port 1, PHY_ACC_1 for port 2, and so on.                                  |
+| usb_ehci.[`PHY_ACC_1`](#phy_acc)                 | 0x28     |        4 | Access to the PHY's registers, one per port: PHY_ACC_0 for port 1, PHY_ACC_1 for port 2, and so on.                                  |
+| usb_ehci.[`PHY_ACC_2`](#phy_acc)                 | 0x2c     |        4 | Access to the PHY's registers, one per port: PHY_ACC_0 for port 1, PHY_ACC_1 for port 2, and so on.                                  |
+| usb_ehci.[`PHY_ACC_3`](#phy_acc)                 | 0x30     |        4 | Access to the PHY's registers, one per port: PHY_ACC_0 for port 1, PHY_ACC_1 for port 2, and so on.                                  |
+| usb_ehci.[`PHY_ACC_4`](#phy_acc)                 | 0x34     |        4 | Access to the PHY's registers, one per port: PHY_ACC_0 for port 1, PHY_ACC_1 for port 2, and so on.                                  |
+| usb_ehci.[`PHY_ACC_5`](#phy_acc)                 | 0x38     |        4 | Access to the PHY's registers, one per port: PHY_ACC_0 for port 1, PHY_ACC_1 for port 2, and so on.                                  |
+| usb_ehci.[`PHY_ACC_6`](#phy_acc)                 | 0x3c     |        4 | Access to the PHY's registers, one per port: PHY_ACC_0 for port 1, PHY_ACC_1 for port 2, and so on.                                  |
+| usb_ehci.[`PHY_ACC_7`](#phy_acc)                 | 0x40     |        4 | Access to the PHY's registers, one per port: PHY_ACC_0 for port 1, PHY_ACC_1 for port 2, and so on.                                  |
 | usb_ehci.[`HCCAPBASE`](#hccapbase)               | 0x1000   |        4 | EHCI capability registers CAPLENGTH (offset 0x00) and HCIVERSION (offset 0x02), read as one word (EHCI 1.0 section 2.2.1 and 2.2.2). |
 | usb_ehci.[`HCSPARAMS`](#hcsparams)               | 0x1004   |        4 | Structural parameters (EHCI 1.0 section 2.2.3).                                                                                      |
 | usb_ehci.[`HCCPARAMS`](#hccparams)               | 0x1008   |        4 | Capability parameters (EHCI 1.0 section 2.2.4).                                                                                      |
@@ -37,52 +47,55 @@
 Interrupt State Register
 - Offset: `0x0`
 - Reset default: `0x0`
-- Reset mask: `0x1`
+- Reset mask: `0x3`
 
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "ehci", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 31}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
+{"reg": [{"name": "ehci", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "phy_lost", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 30}], "config": {"lanes": 1, "fontsize": 10, "vspace": 100}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                                         |
-|:------:|:------:|:-------:|:-------|:----------------------------------------------------------------------------------------------------------------------------------------------------|
-|  31:1  |        |         |        | Reserved                                                                                                                                            |
-|   0    |   ro   |   0x0   | ehci   | The controller's interrupt: any USBSTS interrupt bit (USBINT, USBERRINT, PCD, FLR, HSE, IAA) that is set and enabled in USBINTR. Cleared in USBSTS. |
+|  Bits  |  Type  |  Reset  | Name     | Description                                                                                                                                         |
+|:------:|:------:|:-------:|:---------|:----------------------------------------------------------------------------------------------------------------------------------------------------|
+|  31:2  |        |         |          | Reserved                                                                                                                                            |
+|   1    |   ro   |   0x0   | phy_lost | A port's PHY lost its power or reset itself: any PHY_STATUS.LOST bit is set. Cleared in PHY_STATUS.                                                 |
+|   0    |   ro   |   0x0   | ehci     | The controller's interrupt: any USBSTS interrupt bit (USBINT, USBERRINT, PCD, FLR, HSE, IAA) that is set and enabled in USBINTR. Cleared in USBSTS. |
 
 ## INTR_ENABLE
 Interrupt Enable Register
 - Offset: `0x4`
 - Reset default: `0x0`
-- Reset mask: `0x1`
+- Reset mask: `0x3`
 
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "ehci", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 31}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
+{"reg": [{"name": "ehci", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "phy_lost", "bits": 1, "attr": ["rw"], "rotate": -90}, {"bits": 30}], "config": {"lanes": 1, "fontsize": 10, "vspace": 100}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name   | Description                                                    |
-|:------:|:------:|:-------:|:-------|:---------------------------------------------------------------|
-|  31:1  |        |         |        | Reserved                                                       |
-|   0    |   rw   |   0x0   | ehci   | Enable interrupt when [`INTR_STATE.ehci`](#intr_state) is set. |
+|  Bits  |  Type  |  Reset  | Name     | Description                                                        |
+|:------:|:------:|:-------:|:---------|:-------------------------------------------------------------------|
+|  31:2  |        |         |          | Reserved                                                           |
+|   1    |   rw   |   0x0   | phy_lost | Enable interrupt when [`INTR_STATE.phy_lost`](#intr_state) is set. |
+|   0    |   rw   |   0x0   | ehci     | Enable interrupt when [`INTR_STATE.ehci`](#intr_state) is set.     |
 
 ## INTR_TEST
 Interrupt Test Register
 - Offset: `0x8`
 - Reset default: `0x0`
-- Reset mask: `0x1`
+- Reset mask: `0x3`
 
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "ehci", "bits": 1, "attr": ["wo"], "rotate": -90}, {"bits": 31}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
+{"reg": [{"name": "ehci", "bits": 1, "attr": ["wo"], "rotate": -90}, {"name": "phy_lost", "bits": 1, "attr": ["wo"], "rotate": -90}, {"bits": 30}], "config": {"lanes": 1, "fontsize": 10, "vspace": 100}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name   | Description                                             |
-|:------:|:------:|:-------:|:-------|:--------------------------------------------------------|
-|  31:1  |        |         |        | Reserved                                                |
-|   0    |   wo   |   0x0   | ehci   | Write 1 to force [`INTR_STATE.ehci`](#intr_state) to 1. |
+|  Bits  |  Type  |  Reset  | Name     | Description                                                 |
+|:------:|:------:|:-------:|:---------|:------------------------------------------------------------|
+|  31:2  |        |         |          | Reserved                                                    |
+|   1    |   wo   |   0x0   | phy_lost | Write 1 to force [`INTR_STATE.phy_lost`](#intr_state) to 1. |
+|   0    |   wo   |   0x0   | ehci     | Write 1 to force [`INTR_STATE.ehci`](#intr_state) to 1.     |
 
 ## ALERT_TEST
 Alert Test Register
@@ -160,6 +173,122 @@ The access that set USBSTS.HSE (Host System Error) and halted the controller.
 |  Bits  |  Type  |  Reset  | Name   | Description                 |
 |:------:|:------:|:-------:|:-------|:----------------------------|
 |  31:0  |   ro   |   0x0   | addr   | Byte address of the access. |
+
+## PHY_STATUS
+Each port's PHY, synchronised to clk_i.
+Bits for ports above NumPorts read 0.
+- Offset: `0x1c`
+- Reset default: `0x0`
+- Reset mask: `0xffff`
+
+### Fields
+
+```wavejson
+{"reg": [{"name": "clk_running", "bits": 8, "attr": ["ro"], "rotate": 0}, {"name": "lost", "bits": 8, "attr": ["rw1c"], "rotate": 0}, {"bits": 16}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
+```
+
+|  Bits  |  Type  |  Reset  | Name                                    |
+|:------:|:------:|:-------:|:----------------------------------------|
+| 31:16  |        |         | Reserved                                |
+|  15:8  |  rw1c  |   0x0   | [lost](#phy_status--lost)               |
+|  7:0   |   ro   |   0x0   | [clk_running](#phy_status--clk_running) |
+
+### PHY_STATUS . lost
+The PHY's clock stopped while it was neither held in reset (PHY_CTRL.RESET) nor put in low power mode by the controller: bit 7 + n for port n.
+The PHY has lost its power or reset itself, and its registers, the tuning included, are back at their defaults.
+Write 1 to clear.
+
+### PHY_STATUS . clk_running
+The PHY's clock runs: bit n - 1 for port n. 0 while the PHY is in reset or in low power mode, or has no power.
+
+## PHY_CTRL
+Each port's PHY reset.
+- Offset: `0x20`
+- Reset default: `0x0`
+- Reset mask: `0xff`
+
+### Fields
+
+```wavejson
+{"reg": [{"name": "reset", "bits": 8, "attr": ["rw"], "rotate": 0}, {"bits": 24}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
+```
+
+|  Bits  |  Type  |  Reset  | Name   | Description                                                                                                                                                                                                                                             |
+|:------:|:------:|:-------:|:-------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+|  31:8  |        |         |        | Reserved                                                                                                                                                                                                                                                |
+|  7:0   |   rw   |   0x0   | reset  | Hold the port's PHY in reset while 1: bit n - 1 for port n. The chip level drives the PHY's reset pin from it. Hold it for at least the PHY's minimum reset time, then wait for PHY_STATUS.CLK_RUNNING; the PHY's registers are then at their defaults. |
+
+## PHY_ACC
+Access to the PHY's registers, one per port: PHY_ACC_0 for port 1, PHY_ACC_1 for port 2, and so on.
+Write the address, the data (for a write), WRITE and GO = 1 in one write; poll until BUSY reads 0, then read DONE, ERR and (for a read) DATA.
+Writes are allowed only to the scratch register (0x16 to 0x18) and the vendor-specific registers (0x30 to 0x3F, and extended addresses 0x80 to 0xFF); the controller owns the others.
+Registers for ports above NumPorts read 0 and ignore writes.
+- Reset default: `0x0`
+- Reset mask: `0xfffffff`
+
+### Instances
+
+| Name      | Offset   |
+|:----------|:---------|
+| PHY_ACC_0 | 0x24     |
+| PHY_ACC_1 | 0x28     |
+| PHY_ACC_2 | 0x2c     |
+| PHY_ACC_3 | 0x30     |
+| PHY_ACC_4 | 0x34     |
+| PHY_ACC_5 | 0x38     |
+| PHY_ACC_6 | 0x3c     |
+| PHY_ACC_7 | 0x40     |
+
+
+### Fields
+
+```wavejson
+{"reg": [{"name": "data", "bits": 8, "attr": ["rw"], "rotate": 0}, {"name": "ext_addr", "bits": 8, "attr": ["rw"], "rotate": 0}, {"name": "addr", "bits": 6, "attr": ["rw"], "rotate": 0}, {"name": "write", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "busy", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "done", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "go", "bits": 1, "attr": ["r0w1c"], "rotate": -90}, {"name": "err", "bits": 2, "attr": ["ro"], "rotate": -90}, {"bits": 4}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
+```
+
+|  Bits  |  Type  |  Reset  | Name                           |
+|:------:|:------:|:-------:|:-------------------------------|
+| 31:28  |        |         | Reserved                       |
+| 27:26  |   ro   |   0x0   | [err](#phy_acc--err)           |
+|   25   | r0w1c  |   0x0   | [go](#phy_acc--go)             |
+|   24   |   ro   |   0x0   | [done](#phy_acc--done)         |
+|   23   |   ro   |   0x0   | [busy](#phy_acc--busy)         |
+|   22   |   rw   |   0x0   | [write](#phy_acc--write)       |
+| 21:16  |   rw   |   0x0   | [addr](#phy_acc--addr)         |
+|  15:8  |   rw   |   0x0   | [ext_addr](#phy_acc--ext_addr) |
+|  7:0   |   rw   |   0x0   | [data](#phy_acc--data)         |
+
+### PHY_ACC . err
+The result of the last access.
+
+| Value   | Name     | Description                                                                               |
+|:--------|:---------|:------------------------------------------------------------------------------------------|
+| 0x0     | ok       | The access completed.                                                                     |
+| 0x1     | refused  | A write to a register the controller owns; nothing was written.                           |
+| 0x2     | no_clock | The PHY's clock is not running (reset, low power mode or no power); nothing was accessed. |
+| 0x3     | timeout  | The PHY did not complete the access in time.                                              |
+
+
+### PHY_ACC . go
+Write 1 to start the access. Reads 0.
+
+### PHY_ACC . done
+The last access has ended, with the result in ERR. Cleared when an access starts.
+
+### PHY_ACC . busy
+The access is in progress; the controller waits for the port to be idle between transactions, then runs it. Writes to this register are ignored while BUSY is 1.
+
+### PHY_ACC . write
+1: write DATA to the register. 0: read it.
+
+### PHY_ACC . addr
+The register address, 0x00 to 0x3F; 0x2F selects the extended address in EXT_ADDR.
+
+### PHY_ACC . ext_addr
+The extended register address, used when ADDR is 0x2F (ULPI's extended register access).
+
+### PHY_ACC . data
+For a write, the value to write. After a read, the value read.
 
 ## HCCAPBASE
 EHCI capability registers CAPLENGTH (offset 0x00) and HCIVERSION (offset 0x02), read as one word (EHCI 1.0 section 2.2.1 and 2.2.2).
