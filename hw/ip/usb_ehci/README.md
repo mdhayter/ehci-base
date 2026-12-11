@@ -1,0 +1,43 @@
+# USB_EHCI HWIP Technical Specification
+
+# Overview
+
+This document specifies USB_EHCI hardware IP functionality.
+As an IP integrated within the broader Pavona ecosystem, this module conforms to [Pavona's Comportability Specification](../../../doc/contributing/hw/comportability/README.md).
+
+The block is at the planning stage (design stage D0): this specification, the register description and the testplan exist, and the RTL does not yet.
+The [architecture](doc/architecture.md) describes how it is to be built.
+
+## Features
+
+- USB 2.0 high-speed (480 Mbit/s) host controller.
+- Enhanced Host Controller Interface (EHCI) 1.0 registers and data structures, for standard EHCI drivers.
+- Asynchronous schedule (control and bulk) and periodic schedule (interrupt and isochronous), walked in memory through a TL-UL host port.
+- Split transactions to full- and low-speed devices behind high-speed hubs.
+- 1 to 8 root-hub ports (parameter `NumPorts`), each with port power control and overcurrent input.
+- Full- and low-speed devices on a root port handed to a companion OHCI controller (`usb_ohci`) by EHCI port routing (parameter `Companion`).
+- Optional integrated root-port transaction translator in place of the companion (parameter `RootPortTt`; a stub in this version).
+- UTMI+ Level 3 PHY interface per port, with a ULPI adapter for an external PHY.
+- One status interrupt for the EHCI interrupt sources, and a fatal alert for bus integrity errors.
+
+## Description
+
+The USB_EHCI block is a USB host controller for high-speed devices.
+Software builds lists of transfer descriptors in memory, in the formats the EHCI specification defines, and the controller works through them on its own: it fetches each descriptor, runs the USB transactions it describes on the root-hub port, moves the data between memory and the device, and writes the results back to the descriptor.
+Software is interrupted when a transfer completes, a port changes or an error occurs.
+
+The controller keeps USB time from the PHY's 60 MHz clock: it sends a start-of-frame packet every 125 us microframe, runs periodic transactions in the microframes their descriptors ask for, and uses the rest of each microframe for control and bulk transfers.
+Each root-hub port detects device connection, runs the bus reset with the high-speed detection handshake, and supports suspend, resume and the USB 2.0 test modes.
+
+A full- or low-speed device on a root port does not talk high speed.
+EHCI hands such a port to a companion controller, and USB_EHCI does this with Pavona's OHCI host controller, switching the port's PHY into its full-speed serial mode for the companion.
+As a build option, an integrated transaction translator on the root port serves those devices without a companion, as many embedded EHCI controllers do.
+
+## Compatibility
+
+The register interface and data structures follow the Enhanced Host Controller Interface Specification for Universal Serial Bus, revision 1.0, so the standard drivers apply: Linux's `ehci-platform` (`generic-ehci`), U-Boot's `ehci-generic`, TinyUSB's EHCI host and CherryUSB's EHCI port.
+The EHCI registers are at offset 0x1000 of the block, which is the controller's base address for these drivers.
+With the companion, the device tree links USB_EHCI to the `usb_ohci` instance (`companion`).
+With the root-port transaction translator, the controller follows the register extension that Linux supports for ARC- and ChipIdea-derived controllers (`has-transaction-translator`), described in [root_port_tt.md](doc/root_port_tt.md).
+
+The controller does not implement the optional EHCI features listed in the [architecture's non-goals](doc/architecture.md#non-goals), and says so in its capability registers.

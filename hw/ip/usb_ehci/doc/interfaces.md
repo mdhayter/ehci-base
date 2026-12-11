@@ -1,0 +1,46 @@
+# Hardware Interfaces
+
+<!-- BEGIN CMDGEN util/regtool.py --interfaces ./hw/ip/usb_ehci/data/usb_ehci.hjson -->
+Referring to the [Comportable guideline for peripheral device functionality](../../../../doc/contributing/hw/comportability), the module **`usb_ehci`** has the following hardware interfaces defined
+- Primary Clock: **`clk_i`**
+- Other Clocks: **`clk_usb_i`**
+- Bus Device Interfaces (TL-UL): **`tl_d`**
+- Bus Host Interfaces (TL-UL): **`dma_tl_h`**
+- Peripheral Pins for Chip IO: *none*
+
+## [Inter-Module Signals](../../../../doc/contributing/hw/comportability#inter-signal-handling)
+
+| Port Name             | Package::Struct        | Type    | Act   | Width    | Description                                                                                                                                                                                                                                                                     |
+|:----------------------|:-----------------------|:--------|:------|:---------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| utmi_req              | usb_ehci_pkg::utmi_req | uni     | req   | NumPorts | UTMI+ Level 3 signals from the controller to each port's PHY: transmit data and valid, XcvrSelect, TermSelect, OpMode, the D+ and D- pull-downs, SuspendM, the PHY reset, DrvVbus, and the full- and low-speed serial-mode signals that carry a companion controller's traffic. |
+| utmi_rsp              | usb_ehci_pkg::utmi_rsp | uni     | rcv   | NumPorts | UTMI+ Level 3 signals from each port's PHY: TxReady, receive data, RxValid, RxActive, RxError, LineState, HostDisconnect, VbusValid and the serial-mode receive signals.                                                                                                        |
+| usb_overcurrent       | logic                  | uni     | rcv   | NumPorts | Port overcurrent, active high, asynchronous (synchronised inside).                                                                                                                                                                                                              |
+| companion_tx_dp       | logic                  | uni     | rcv   | NumPorts | From the companion: D+ to transmit.                                                                                                                                                                                                                                             |
+| companion_tx_dn       | logic                  | uni     | rcv   | NumPorts | From the companion: D- to transmit.                                                                                                                                                                                                                                             |
+| companion_tx_oe       | logic                  | uni     | rcv   | NumPorts | From the companion: transmitting.                                                                                                                                                                                                                                               |
+| companion_rx_dp       | logic                  | uni     | req   | NumPorts | To the companion: D+ received, while the companion owns the port (else idle, J).                                                                                                                                                                                                |
+| companion_rx_dn       | logic                  | uni     | req   | NumPorts | To the companion: D- received, while the companion owns the port (else idle, J).                                                                                                                                                                                                |
+| companion_power       | logic                  | uni     | rcv   | NumPorts | From the companion: its port power switch, which drives VBUS while it owns the port.                                                                                                                                                                                            |
+| companion_overcurrent | logic                  | uni     | req   | NumPorts | To the companion: the port's overcurrent input.                                                                                                                                                                                                                                 |
+| dma_tl_h              | tlul_pkg::tl           | req_rsp | req   | 1        |                                                                                                                                                                                                                                                                                 |
+| tl_d                  | tlul_pkg::tl           | req_rsp | rsp   | 1        |                                                                                                                                                                                                                                                                                 |
+
+## Interrupts
+
+| Interrupt Name   | Type   | Description                                                                                                                                         |
+|:-----------------|:-------|:----------------------------------------------------------------------------------------------------------------------------------------------------|
+| ehci             | Status | The controller's interrupt: any USBSTS interrupt bit (USBINT, USBERRINT, PCD, FLR, HSE, IAA) that is set and enabled in USBINTR. Cleared in USBSTS. |
+
+## Security Alerts
+
+| Alert Name   | Description                                                                                    |
+|:-------------|:-----------------------------------------------------------------------------------------------|
+| fatal_fault  | A TL-UL integrity error: in a command to this block, or in a response to the controller's DMA. |
+
+## Security Countermeasures
+
+| Countermeasure ID      | Description                                                                |
+|:-----------------------|:---------------------------------------------------------------------------|
+| USB_EHCI.BUS.INTEGRITY | End-to-end bus integrity scheme, on the device port and the DMA host port. |
+
+<!-- END CMDGEN -->
