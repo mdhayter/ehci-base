@@ -292,18 +292,75 @@ The plan for each file:
 | `usb_tx_mux.v` | Transmit arbiter | None |
 | `usb_xact_arb.v`, `usb_bufs.v`, `usb_bulk_in.v` | Not used | Reference only |
 
+### Where the code lives
+
+The files used become `usb_ehci`'s own RTL in `hw/ip/usb_ehci/rtl`, written from the imported ones.
+They are not patches in the vendor area.
+`hw/vendor/elixir_hls_usb_host` stays unchanged as the reference that the rewrite is checked against.
+
+This is what usbdev did with the code it started from.
+Its protocol engine (`usb_fs_nb_pe.sv` and five other files in `hw/ip/usbdev/rtl`) began as the TinyFPGA bootloader's USB core.
+It was rewritten in place, with no vendored copy.
+Each file keeps the original author's copyright line under lowRISC's and says which file it is based on.
+
+Each file derived from the import starts the same way:
+
+```systemverilog
+// Copyright Mark Hayter.
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Masahiro (https://github.com/masahiro-999).
+//
+// <what the module does>
+//
+// Derived from gateware/rtl/usb/<file>.v in github.com/elixir-hls/atomvm-tang25k-usb-host at
+// ed95c0125da7 (hw/vendor/elixir_hls_usb_host/rtl/<file>.v), restyled and changed for usb_ehci.
+```
+
+The derived-from line is the notice of changes that the Apache License asks for, and the second copyright line keeps the author's notice.
+
+### Why not patches in the vendor area
+
+Pavona's vendoring keeps third-party code with local patches, which suits code whose upstream we keep following.
+None of that applies here:
+
+- **The changes are a rewrite, not a fix.**
+  Besides the restyle, `ulpi_link.v` gains a UTMI+ client side, serial mode for the companion and the TUSB1210's differences, and the transaction engine gains split transactions, `PING` and high-bandwidth PIDs.
+  A patch series that rewrites most lines cannot be reviewed as patches, and would need rebasing by hand at every re-vendor.
+- **There is no upstream to follow.**
+  The hand-written Verilog has been frozen since 2026-11-03.
+  Its author now maintains a version generated from Migen (`*_ehls.v`, not imported), and the hand-written files are kept as its cycle-by-cycle reference.
+  Patches are worth their cost when upstream fixes keep coming; these will not.
+- **Vendored code is reviewed and checked differently.**
+  Pavona's style checks skip `hw/vendor`, lint waivers are expected there, and reviewers do not review it line by line.
+  The controller's own logic should have the full lint, style and review of `hw/ip`.
+- **The files do not map one to one.**
+  `ulpi_link.v` becomes the chip-level `usb_ehci_ulpi`, `usb_xact.v` grows into the transaction engine, and three files are not used at all (see the table above).
+  Patched vendor files would keep the upstream's file split, not the controller's.
+
+### Steps
+
 The import has three steps, each a separate, reviewable change:
 
 1. **Import verbatim** with `util/vendor.py`, with SPDX headers added by a patch (done).
-2. **Restyle** the files used into `hw/ip/usb_ehci/rtl` to Pavona's Verilog style, without changing behaviour:
+2. **Rewrite** the files used as new files in `hw/ip/usb_ehci/rtl`, in Pavona's Verilog style, without changing behaviour:
    - `_i` and `_o` suffixes on every port;
    - `clk_i` and an active-low asynchronous `rst_ni` in place of the active-high synchronous `rst`, with `always_ff` and `always_comb`;
    - SystemVerilog types, and a package for the PID and TXCMD constants;
-   - the comments kept, since they carry measured findings (USB3300 timing, the chirp K filter, CRC details).
-   Each file keeps a note that it is derived from the imported one, as the Apache License asks.
+   - the comments kept, since they carry measured findings (USB3300 timing, the chirp K filter, CRC details);
+   - the header above.
 3. **Change behaviour** as in the table above, with the controller's own tests.
 
-Before and after step 2, run the upstream testbench (`test/bench` in the upstream repository, with its ULPI PHY model) on the restyled files to show that the behaviour is unchanged.
+Before and after step 2, run the upstream testbench (`test/bench` in the upstream repository, with its ULPI PHY model) on both the imported and the rewritten files to show that the behaviour is unchanged.
+Step 2 is the only step where a diff against `hw/vendor/elixir_hls_usb_host` is meaningful.
+After step 3 the vendored copy is history, not a reference.
+
+### The vendored copy
+
+`hw/vendor/elixir_hls_usb_host` stays until step 2 has been checked against it.
+Before `usb_ehci` goes upstream to Pavona, decide whether to keep it there.
+Keeping it costs a directory of unused code in Pavona's tree; dropping it leaves the provenance in the file headers and in `hw/vendor/README.md`'s history.
+usbdev kept no copy.
 
 ## Verification
 
@@ -342,6 +399,7 @@ No estimate is given yet for `usb_ehci` itself; the first will come from synthes
 - The companion on a PHY without serial mode (see [port control and routing](#port-control-and-routing)).
 - Whether to support more than one port in the first version, and if so whether ports share one transaction engine.
 - The source of `clk_usb_i` on an ASIC (the PHY macro's clock) and its relation to the bus clock.
+- Whether to keep the vendored `hw/vendor/elixir_hls_usb_host` once the rewrite is checked, or drop it before going upstream (see [the vendored copy](#the-vendored-copy)).
 
 ## References
 
