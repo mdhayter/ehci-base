@@ -26,8 +26,9 @@
   dif_stage:          "S0",
 
   // clk_i: the bus side (registers, schedule walkers, DMA). clk_usb_i: the PHY side, 60 MHz from
-  // the PHY (UTMI+ 8-bit or the ULPI clock); it may stop while rst_usb_ni is asserted, as a ULPI
-  // PHY's clock does while the PHY is in reset.
+  // the first port's PHY (UTMI+ 8-bit or the ULPI clock); it may stop while rst_usb_ni is
+  // asserted, as a ULPI PHY's clock does while the PHY is in reset. A second port's own PHY clock
+  // is added with the second port (see ../doc/architecture.md, "Clock domains").
   clocking: [
     {clock: "clk_i", reset: "rst_ni", primary: true},
     {clock: "clk_usb_i", reset: "rst_usb_ni"}
@@ -60,6 +61,26 @@
       desc:    '''
                Number of 1024-byte packet buffer slots, 2 to 8, in one dual-clock RAM shared by the ports and by both directions.
                2 gives no overlap between the wire and DMA; 4 (one RAMB36 on a 7-series FPGA) lets one packet move to or from memory while the next is on the wire.
+               ''',
+      type:    "int",
+      default: "4",
+      local:   "false",
+      expose:  "true"
+    },
+    { name:    "IsoLead",
+      desc:    '''
+               How many microframes ahead the schedule engine may fetch iTDs and siTDs, 1 to 7, reported in HCCPARAMS.IST.
+               Set higher in a system whose memory is slow to answer descriptor reads.
+               ''',
+      type:    "int",
+      default: "1",
+      local:   "false",
+      expose:  "true"
+    },
+    { name:    "DmaMaxReqs",
+      desc:    '''
+               Most DMA reads outstanding on the dma port.
+               Throughput is about DmaMaxReqs x 4 bytes / memory latency; back-to-back high-speed bulk needs about 53 Mbyte/s.
                ''',
       type:    "int",
       default: "4",
@@ -476,7 +497,10 @@
     { name: "HCCPARAMS",
       desc: "Capability parameters (EHCI 1.0 section 2.2.4).",
       swaccess: "ro",
-      hwaccess: "none",
+      hwaccess: "hwo",
+      hwext: "true",
+      // IST is set by a parameter: no fixed reset value.
+      tags: ["excl:CsrAllTests:CsrExclCheck"],
       fields: [
         { bits: "0",
           name: "addr64",
@@ -496,11 +520,10 @@
         { bits: "7:4",
           name: "ist",
           desc: '''
-                Isochronous scheduling threshold.
-                0x1: the controller may hold isochronous schedule state for one microframe ahead, so software may change an iTD or siTD for a microframe more than one microframe ahead of FRINDEX.
-                To be confirmed by the design (see the architecture document).
+                Isochronous scheduling threshold: IsoLead, the microframes ahead the controller may hold isochronous schedule state (bit 7 is 0).
+                Software may change an iTD or siTD only for a microframe more than IST microframes ahead of FRINDEX.
                 ''',
-          resval: "0x1"
+          resval: "x"
         }
         { bits: "15:8",
           name: "eecp",

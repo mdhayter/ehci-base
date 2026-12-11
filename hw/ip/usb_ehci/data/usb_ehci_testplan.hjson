@@ -90,7 +90,7 @@
       name: isochronous_hs
       desc: '''
             - High-speed isochronous IN and OUT with iTDs: one packet per microframe, page crossing and the per-transaction status and length write-back.
-            - An iTD transaction or periodic queue head with Mult above 1 (high-bandwidth, not supported): check the documented result (see ../doc/architecture.md, "Open questions").
+            - An iTD transaction or periodic queue head with Mult above 1 (high-bandwidth, not supported): one packet runs and the transaction's Transaction Error status bit is set; the queue is not halted.
             '''
       stage: V2
       tests: ["usb_ehci_iso"]

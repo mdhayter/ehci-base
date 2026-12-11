@@ -335,7 +335,7 @@ Structural parameters (EHCI 1.0 section 2.2.3).
 ## HCCPARAMS
 Capability parameters (EHCI 1.0 section 2.2.4).
 - Offset: `0x1008`
-- Reset default: `0x10`
+- Reset default: `0x0`
 - Reset mask: `0xfff7`
 
 ### Fields
@@ -344,32 +344,15 @@ Capability parameters (EHCI 1.0 section 2.2.4).
 {"reg": [{"name": "addr64", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "prog_frame_list", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "async_park", "bits": 1, "attr": ["ro"], "rotate": -90}, {"bits": 1}, {"name": "ist", "bits": 4, "attr": ["ro"], "rotate": 0}, {"name": "eecp", "bits": 8, "attr": ["ro"], "rotate": 0}, {"bits": 16}], "config": {"lanes": 1, "fontsize": 10, "vspace": 170}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name                                           |
-|:------:|:------:|:-------:|:-----------------------------------------------|
-| 31:16  |        |         | Reserved                                       |
-|  15:8  |   ro   |   0x0   | [eecp](#hccparams--eecp)                       |
-|  7:4   |   ro   |   0x1   | [ist](#hccparams--ist)                         |
-|   3    |        |         | Reserved                                       |
-|   2    |   ro   |   0x0   | [async_park](#hccparams--async_park)           |
-|   1    |   ro   |   0x0   | [prog_frame_list](#hccparams--prog_frame_list) |
-|   0    |   ro   |   0x0   | [addr64](#hccparams--addr64)                   |
-
-### HCCPARAMS . eecp
-EHCI extended capabilities pointer. 0: none (no legacy BIOS hand-off capability).
-
-### HCCPARAMS . ist
-Isochronous scheduling threshold.
-0x1: the controller may hold isochronous schedule state for one microframe ahead, so software may change an iTD or siTD for a microframe more than one microframe ahead of FRINDEX.
-To be confirmed by the design (see the architecture document).
-
-### HCCPARAMS . async_park
-Asynchronous schedule park capability. 0: not supported.
-
-### HCCPARAMS . prog_frame_list
-Programmable frame list flag. 0: the frame list is always 1024 entries.
-
-### HCCPARAMS . addr64
-64-bit addressing capability. 0: data structures and buffers are in the low 4 GiB.
+|  Bits  |  Type  |  Reset  | Name            | Description                                                                                                                                                                                                                            |
+|:------:|:------:|:-------:|:----------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 31:16  |        |         |                 | Reserved                                                                                                                                                                                                                               |
+|  15:8  |   ro   |   0x0   | eecp            | EHCI extended capabilities pointer. 0: none (no legacy BIOS hand-off capability).                                                                                                                                                      |
+|  7:4   |   ro   |    x    | ist             | Isochronous scheduling threshold: IsoLead, the microframes ahead the controller may hold isochronous schedule state (bit 7 is 0). Software may change an iTD or siTD only for a microframe more than IST microframes ahead of FRINDEX. |
+|   3    |        |         |                 | Reserved                                                                                                                                                                                                                               |
+|   2    |   ro   |   0x0   | async_park      | Asynchronous schedule park capability. 0: not supported.                                                                                                                                                                               |
+|   1    |   ro   |   0x0   | prog_frame_list | Programmable frame list flag. 0: the frame list is always 1024 entries.                                                                                                                                                                |
+|   0    |   ro   |   0x0   | addr64          | 64-bit addressing capability. 0: data structures and buffers are in the low 4 GiB.                                                                                                                                                     |
 
 ## USBCMD
 USB command (EHCI 1.0 section 2.3.1).

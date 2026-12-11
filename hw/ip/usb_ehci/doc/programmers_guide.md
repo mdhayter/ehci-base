@@ -64,7 +64,7 @@ For a high-speed OUT endpoint, the controller uses PING after the device answers
 ### Interrupt and isochronous transfers
 
 Link interrupt queue heads into the periodic frame list's tree at the interval the endpoint needs, with the start mask (and for a split transaction the complete mask) selecting microframes.
-Link iTDs (high-speed isochronous) and siTDs (full-speed isochronous through a transaction translator) at the frame entries they are for, at least one microframe ahead of `FRINDEX` (`HCCPARAMS.IST` is 1).
+Link iTDs (high-speed isochronous) and siTDs (full-speed isochronous through a transaction translator) at the frame entries they are for, more than `HCCPARAMS.IST` microframes ahead of `FRINDEX` (the `IsoLead` parameter, 1 by default).
 
 ## PHY registers
 

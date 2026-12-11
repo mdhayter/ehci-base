@@ -117,6 +117,9 @@ The transaction engine's packet layer (PIDs, CRC, handshakes) does not depend on
 
 ## Open questions
 
+These wait until the translator is designed, once the rest of the controller is working.
+
+
 - Whether the translator should use the transaction engine and link (with a speed setting) or a small full- and low-speed engine of its own on the port.
 - How many periodic transactions per microframe the translator must buffer, given how Linux budgets a single-TT hub.
 - Whether TinyUSB's EHCI driver supports a root-port TT in the configuration Pavona's tests would use.

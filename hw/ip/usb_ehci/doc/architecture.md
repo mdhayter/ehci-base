@@ -34,6 +34,7 @@ These are left out of the first version; each is a field in the capability regis
 These are also left out of the first version, with no capability field to say so:
 
 - High-bandwidth isochronous and interrupt endpoints (`Mult` 2 or 3, up to three packets in one microframe): the controller runs one packet per microframe for each iTD transaction or periodic QH (see [packet buffers](#packet-buffers-and-turnaround)).
+  An iTD transaction or periodic QH with `Mult` above 1 gets that one packet and its Transaction Error status bit (`XactErr`) set, so the driver sees the shortfall; the queue is not halted.
 - PHYs without the full- and low-speed serial mode (see [routing to the companion](#port-control-and-routing)).
 - More than two ports: `NumPorts` is 1 or 2, though the registers have room for eight (`MaxPorts`).
 
@@ -79,13 +80,22 @@ flowchart TD
 
 ## Clock domains
 
-There are two clocks.
+There are two clocks, and each port's PHY has its own clock.
 
 - `clk_i`, the bus clock (50 MHz in Wren and Mocha today): the register block, the schedule engine and the DMA engine.
   The schedule engine works at the speed of memory, so it belongs with the bus.
 - `clk_usb_i`, 60 MHz from the PHY: everything that keeps USB time.
   UTMI+ in 8-bit mode and ULPI both run at 60 MHz, one byte per cycle, which is exactly 480 Mbit/s.
   The PHY may stop this clock while it is in reset or suspended, so the bus side must not wait on it: `STATUS.USB_ACTIVE` tells software when it runs.
+  To the block it is only an input with asynchronous crossings to `clk_i`, so where it comes from (a ULPI PHY on a board, or a PHY macro on an ASIC) is the chip level's concern.
+
+**Port clocks.**
+Each port's PHY drives its own 60 MHz clock, and the ports' UTMI+ interfaces are each in their own PHY's clock.
+In this version `clk_usb_i` is the first port's PHY clock (port 1, index 0), and the controller's USB side (transaction engine, frame timer, packet buffer's USB port) runs on it.
+A second port's UTMI+ interface crosses from its own PHY clock to `clk_usb_i` through a small asynchronous FIFO in each direction at the port's boundary.
+The two clocks are both 60 MHz within the PHYs' tolerance, so a few entries absorb the drift over a maximum-size packet, and UTMI+'s `TxReady` handshake paces transmit.
+The second port's clock input is added with the second port.
+While the first port's PHY clock is stopped (in reset, suspended or unpowered), no port can run; a later version could take `clk_usb_i` from a local 60 MHz source instead.
 
 The crossings are:
 
@@ -220,7 +230,8 @@ At the start of each microframe (signalled from the frame timer in `clk_usb_i`),
 3. After the periodic list ends, walks the asynchronous list from `ASYNCLISTADDR` round-robin, queuing transactions until the microframe's remaining budget is used or the list has been walked once with nothing to do (the reclamation rule, EHCI section 4.8.3).
 
 The walk for microframe N+1 runs while the transactions of microframe N are on the wire.
-This is the reason `HCCPARAMS.IST` is 1: software must not change an isochronous descriptor for a microframe less than one microframe ahead.
+How far ahead the engine may fetch iTDs and siTDs is the parameter `IsoLead` (1 to 7 microframes, default 1), which `HCCPARAMS.IST` reports: software must not change an isochronous descriptor for a microframe less than `IsoLead` microframes ahead.
+A system whose memory is slow to answer the descriptor reads sets it higher; it is a parameter, not a fixed value, because the right lead depends on the system's memory, not on this block.
 
 ### Elements
 
@@ -249,7 +260,7 @@ If profiling shows the descriptor reads limit throughput, a small cache of the n
 - **Requests:** descriptor reads and write-backs from the schedule engine (16 to 64 bytes each), and data bursts between memory and the packet buffers, split at 4 KiB page boundaries as EHCI's buffer pointers require.
 - **Outstanding requests:** several, with responses in order (Pavona's crossbar returns a host's responses in order).
   TL-UL accesses are single 32-bit beats, so throughput is about outstanding requests × 4 bytes ÷ memory latency: keeping up with back-to-back bulk (about 53 Mbyte/s) needs about 13 outstanding reads at 1 us latency, and 4 at 300 ns.
-  The depth is a parameter, set from a measurement of the latency of DRAM behind Mocha's bridges.
+  The depth is the parameter `DmaMaxReqs` (default 4), set by each top for its memory's latency.
 - **Errors:** an error response sets `USBSTS.HSE`, records the address in `DMA_ERR_ADDR` and halts the controller, as EHCI section 4.15.2.4 asks.
   A TL-UL integrity error on a response also raises the fatal alert.
 - **Memory the controller may reach:** only what holds EHCI data structures and buffers.
@@ -459,6 +470,7 @@ See [root_port_tt.md](root_port_tt.md).
 
 Mocha's peripherals are on TL-UL behind an AXI-to-TL-UL bridge, and its memory is on AXI.
 The device port goes on Mocha's peripheral crossbar like the other TL-UL peripherals, and the `dma` port reaches memory through a TL-UL-to-AXI bridge, as Mocha's OHCI reaches memory on AXI today.
+Mocha's DRAM is behind bridges and its read latency is not yet measured; the measurement sets Mocha's `DmaMaxReqs` and `IsoLead`.
 
 ### Device tree and drivers
 
@@ -559,10 +571,8 @@ After step 3 the vendored copy is history, not a reference.
 
 ### The vendored copy
 
-`hw/vendor/elixir_hls_usb_host` stays until step 2 has been checked against it.
-Before `usb_ehci` goes upstream to Pavona, decide whether to keep it there.
-Keeping it costs a directory of unused code in Pavona's tree; dropping it leaves the provenance in the file headers and in `hw/vendor/README.md`'s history.
-usbdev kept no copy.
+`hw/vendor/elixir_hls_usb_host` is kept, with the provenance of the rewritten files.
+Whether Pavona keeps it is for upstream to decide when `usb_ehci` is offered: keeping it costs a directory of unused code in Pavona's tree; dropping it leaves the provenance in the file headers and in `hw/vendor/README.md`'s history (usbdev kept no copy).
 
 ## Verification
 
@@ -596,11 +606,7 @@ No estimate is given yet for `usb_ehci` itself; the first will come from synthes
 
 ## Open questions
 
-- What the controller reports for an iTD transaction or periodic QH with `Mult` above 1, which it does not support: run one packet and mark the rest as an error, or halt.
-- `HCCPARAMS.IST`: whether one microframe ahead is enough for the schedule engine to fetch an iTD or siTD in time, given DRAM latency in Mocha.
-- The DMA's outstanding read depth, from a measurement of DRAM latency in Mocha (see [DMA engine](#dma-engine)).
-- The source of `clk_usb_i` on an ASIC (the PHY macro's clock) and its relation to the bus clock.
-- Whether to keep the vendored `hw/vendor/elixir_hls_usb_host` once the rewrite is checked, or drop it before going upstream (see [the vendored copy](#the-vendored-copy)).
+- The open questions of the root-port transaction translator are in [root_port_tt.md](root_port_tt.md#open-questions); they wait until the translator is designed.
 
 ## References
 
