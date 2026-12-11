@@ -16,6 +16,7 @@ Where this document gives a size, a depth or a latency, it is an estimate to be 
 - As a build option, an integrated root-port transaction translator in place of the companion, so that one controller serves every speed (see [root_port_tt.md](root_port_tt.md)).
 - A comportable Pavona block: TL-UL device and host ports, the standard interrupt and alert registers, bus integrity, and documentation, testplan and checklist in Pavona's form, so that it can go upstream.
 - A first target of the Digilent Genesys 2 FPGA board, with its TUSB1210 ULPI PHY, in two systems: Wren (a Pavona top with an Ibex) and Mocha (a CHERI CVA6 system).
+- Other boards with other ULPI PHYs, the USB3300 first: the TUSB1210 is the target, not an assumption (see [other ULPI PHYs](#other-ulpi-phys)).
 - An ASIC later: the PHY interface is UTMI+, which both a classic USB 2.0 PHY macro and an eUSB2 PHY macro present, so the choice of PHY waits for the process.
 
 ## Non-goals
@@ -237,6 +238,28 @@ It meets timing with margin, and fixes three things for the adapter and its chip
 
 With a UTMI+ PHY macro on an ASIC there is no adapter: the macro connects to `utmi_req` and `utmi_rsp` directly.
 
+### Other ULPI PHYs
+
+The Genesys 2's TUSB1210 is the first target, but `usb_ehci_ulpi` must keep working with other ULPI PHYs, so that the controller can move to boards with them.
+The USB3300 is the second PHY to keep working: the imported link was written and board-tested on it, and the upstream testbench models it.
+
+- **Standard ULPI 1.1 only, by default.**
+  The adapter uses the ULPI 1.1 register set (Function Control, Interface Control, OTG Control and the interrupt registers) and the standard TXCMD and RX CMD encodings.
+  It does not depend on vendor-specific registers, the vendor and product ID, or a PHY's default register values: it writes every setting it relies on.
+- **PHY differences are parameters, named for the behaviour, not the part.**
+  The serial-mode bridge in front of `usb_ohci` already does this: its `DropTxEcho` parameter hides the TUSB1210's echo of the controller's own transmit in serial mode, without naming the TUSB1210.
+  `usb_ehci_ulpi` does the same for each difference found, for example whether the PHY echoes transmit in serial mode, whether it has the 6-pin serial mode, and its start-up times.
+  A package holds a named set of values for each PHY tested (TUSB1210, USB3300), and the default is plain ULPI 1.1 behaviour.
+- **Board-level differences stay at the chip level.**
+  The reset pin's polarity and timing, the PHY's reference clock, and the pin timing constraints belong to each board's chip level and constraint files.
+  The adapter takes a reset request and reports when the PHY's clock runs; it does not drive the PHY's reset pin itself.
+- **One set of constraints covers both PHYs tested.**
+  The TUSB1210 needs 6 ns of input setup, against the USB3300's 5 ns; its outputs change 1.2–5 ns after the clock, against the USB3300's 2–5 ns (USB3300 data sheet, table 6.2, as quoted in the imported `ulpi_link.v`).
+  The TUSB1210's numbers are the stricter on every path, including the bus release after `DIR`, so a design that meets them meets the USB3300's.
+- **Both PHYs stay in the tests.**
+  The upstream testbench's USB3300 model keeps running against the rewritten adapter after step 2, with the USB3300 values, and the TUSB1210's differences get their own model or test cases.
+  The adapter's lint and simulation runs cover each PHY's set of values.
+
 ## Root-port transaction translator option
 
 With `RootPortTt`, the companion port interface is not built, and full- and low-speed devices on a root port are served by a transaction translator inside the controller.
@@ -284,7 +307,7 @@ The plan for each file:
 
 | Imported file | Becomes | Changes beyond restyling |
 |---------------|---------|--------------------------|
-| `ulpi_link.v` | `usb_ehci_ulpi` (PHY adapter) | UTMI+ on its client side instead of the packet ports; serial mode for the companion; TUSB1210 differences |
+| `ulpi_link.v` | `usb_ehci_ulpi` (PHY adapter) | UTMI+ on its client side instead of the packet ports; serial mode for the companion; the TUSB1210's differences as parameters, with the USB3300 kept working |
 | `utmi_host_link.v` | Reference for the link's UTMI+ side | Its USB3300 register emulation is not needed |
 | `usb_hs_chirp.v` | Port control's reset and chirp sequencer | Started by `PORTSC.PR`, timed in hardware rather than armed by software |
 | `usb_sof.v` | Frame timer | Frame number from `FRINDEX`; microframe budget for the scheduler |
@@ -325,7 +348,7 @@ Pavona's vendoring keeps third-party code with local patches, which suits code w
 None of that applies here:
 
 - **The changes are a rewrite, not a fix.**
-  Besides the restyle, `ulpi_link.v` gains a UTMI+ client side, serial mode for the companion and the TUSB1210's differences, and the transaction engine gains split transactions, `PING` and high-bandwidth PIDs.
+  Besides the restyle, `ulpi_link.v` gains a UTMI+ client side, serial mode for the companion and parameters for the TUSB1210's differences, and the transaction engine gains split transactions, `PING` and high-bandwidth PIDs.
   A patch series that rewrites most lines cannot be reviewed as patches, and would need rebasing by hand at every re-vendor.
 - **There is no upstream to follow.**
   The hand-written Verilog has been frozen since 2026-11-03.
@@ -350,6 +373,7 @@ The import has three steps, each a separate, reviewable change:
    - the comments kept, since they carry measured findings (USB3300 timing, the chirp K filter, CRC details);
    - the header above.
 3. **Change behaviour** as in the table above, with the controller's own tests.
+   The TUSB1210's differences come in as parameters with the USB3300's behaviour kept, so the upstream testbench still applies (see [other ULPI PHYs](#other-ulpi-phys)).
 
 Before and after step 2, run the upstream testbench (`test/bench` in the upstream repository, with its ULPI PHY model) on both the imported and the rewritten files to show that the behaviour is unchanged.
 Step 2 is the only step where a diff against `hw/vendor/elixir_hls_usb_host` is meaningful.
