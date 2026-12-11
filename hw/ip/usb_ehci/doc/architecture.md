@@ -223,6 +223,18 @@ It is instantiated at the chip level, next to the pads, because ULPI's output ti
 It keeps the PHY's registers in step with the UTMI+ control signals (`XcvrSelect`, `TermSelect`, `OpMode`, the pull-downs, `DrvVbus`) by ULPI register writes, and reports `LineState`, `HostDisconnect` and `VbusValid` from RX CMDs.
 Its starting point is the imported `ulpi_link.v`, which already handles register access, TXCMD transmission and RX CMDs for the USB3300.
 
+Timing on the Genesys 2's TUSB1210 pins was checked with a place-and-route of the imported `ulpi_link.v` (Vivado 2026.1, xc7k325t, the PHY's data-mode timing: outputs 1.2–5 ns after its clock, inputs 6 ns setup and 0 ns hold).
+It meets timing with margin, and fixes three things for the adapter and its chip-level constraints:
+
+- **Clock:** deskew the PHY's 60 MHz clock with an MMCM.
+  The output paths then have 8–9.5 ns to spare, against about 2 ns through a plain BUFG.
+- **Output registers:** `DATA` and `STP` come from registers with no other fanout, placed in the I/O blocks (`IOB TRUE`).
+  The one combinational input path, `NXT` to the next transmit byte, has 6.5 ns or more to spare.
+- **Bus release:** the link releases `DATA` combinationally from the raw `DIR`, which avoids a bus fight in the turnaround cycle.
+  This pad-to-pad path is constrained by what the bus needs: released before the PHY drives `DATA`, one clock after `DIR` rises and at least 1.2 ns after that edge.
+  That budget is 12.867 ns, and the path takes 4.9–8.3 ns.
+  The generic output delay would report a false failure.
+
 With a UTMI+ PHY macro on an ASIC there is no adapter: the macro connects to `utmi_req` and `utmi_rsp` directly.
 
 ## Root-port transaction translator option
@@ -312,7 +324,7 @@ Each phase ends with something that works on the board.
 - **e. Isochronous:** iTDs and siTDs, for cameras and audio.
 - **Root-port transaction translator:** replacing the stub, once split transactions work (they build most of what the translator needs; see [root_port_tt.md](root_port_tt.md)).
 
-Before phase a: check the ULPI pins of the Genesys 2 and the data-mode path at 60 MHz with a timing build of the restyled link.
+The ULPI timing check on the Genesys 2 is done (see [PHY adapter](#phy-adapter)); repeat it on the restyled link before phase a.
 
 ## Area
 
