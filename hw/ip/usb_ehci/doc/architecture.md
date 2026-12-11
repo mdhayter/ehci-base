@@ -295,7 +295,9 @@ Each port has a state machine following EHCI section 4.2 and USB 2.0 section 11.
 
 **Routing to the companion.**
 With `Companion`, each port belongs to either this controller or the companion, by `CONFIGFLAG` and `PORTSC.PO` (EHCI section 4.2.2).
-While the companion owns a port, the port's UTMI+ interface is switched to the full- and low-speed serial mode (UTMI+ `FsLsSerialMode`; ULPI's 6-pin serial mode), with the pull-downs on and the companion's `tx_dp`, `tx_dn` and `tx_oe` driving the line; its received D+ and D- go back on `companion_rx_dp` and `companion_rx_dn`.
+While the companion owns a port, the port's UTMI+ interface is switched to the full- and low-speed serial mode (UTMI+ `FsLsSerialMode`; ULPI's 6-pin serial mode), with the pull-downs on and the companion's `tx_d`, `tx_se0` and `tx_oe` driving the line; its received D+ and D- go back on `companion_rx_dp` and `companion_rx_dn`, and the PHY's differential receiver on `companion_rx_d`.
+The companion signals take the form of ULPI's 6-pin serial mode (TX_DAT, TX_SE0, TX_ENABLE; RX_DP, RX_DM, RX_RCV), which is also the form of SpinalHDL's full-speed PHY inside `usb_ohci` and of usbdev's `usb_tx_d`, `usb_tx_se0` and `usb_rx_d`, so no conversion is needed on either side.
+A companion that reads only D+ and D-, as `usb_ohci` does, leaves `companion_rx_d` open.
 This is what the ULPI serial-mode bridge in front of `usb_ohci` does today in Wren and Mocha; with `usb_ehci` it moves into the port and the ULPI adapter.
 The port power switch follows the owner: `PORTSC.PP` while this controller owns the port, `companion_power` while the companion does.
 

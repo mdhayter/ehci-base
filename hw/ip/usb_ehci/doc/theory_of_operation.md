@@ -83,7 +83,7 @@ With `Companion`, each port belongs either to this controller or to the companio
 - Software sets `PORTSC.PO` to give a port to the companion, after a reset that did not enable the port.
 - When a device on a companion-owned port disconnects, the port returns to this controller.
 
-While the companion owns a port, its full- and low-speed signals (`companion_tx_dp`, `companion_tx_dn`, `companion_tx_oe`) drive the port's PHY in its full-speed serial mode, the received line state goes back to it (`companion_rx_dp`, `companion_rx_dn`), its power switch (`companion_power`) drives the port's power, and the port's overcurrent goes to it (`companion_overcurrent`).
+While the companion owns a port, its full- and low-speed signals (`companion_tx_d`, `companion_tx_se0`, `companion_tx_oe`) drive the port's PHY in its full-speed serial mode, the received line state goes back to it (`companion_rx_dp`, `companion_rx_dn`, and the differential receiver on `companion_rx_d`), its power switch (`companion_power`) drives the port's power, and the port's overcurrent goes to it (`companion_overcurrent`).
 `STATUS.COMPANION` shows which ports the companion owns.
 
 With `RootPortTt`, there is no companion, and full- and low-speed devices on a root port are reached by split transactions to the root hub.
