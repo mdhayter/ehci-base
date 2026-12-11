@@ -454,6 +454,15 @@ The TUSB1210's registers, the vendor ones included, return to their defaults whe
 
 The TUSB1210's tuning (`ZHSDRV`, high-speed output impedance, and `IHSTX`, drive strength, in `VENDOR_SPECIFIC2`) is at address 0x80, beyond ULPI's 6-bit immediate addresses, so the access path must use ULPI's extended register addressing.
 
+The USB3300 has nothing to tune (data sheet DS00001783C, sections 6.1.4.14 to 6.1.4.16): it has no extended registers, and its carkit, extended and vendor-specific registers (0x30 to 0x3F) are "reserved for Microchip testing and should not be written to or read by the Link".
+Its register map ends at the scratch register (0x16 to 0x18), and its IDs read 0x0424 (vendor) and 0x0004 (product).
+The adapter cannot tell which PHY it has, so on a USB3300 firmware keeps to reads of 0x00 to 0x18 and to the scratch register; the write filter does not stop an access the data sheet forbids.
+
+Its successor, the USB3320 (data sheet DS00001792E, section 7.1.3), does have board settings, as immediate vendor-specific registers that the write filter allows:
+- **HS TX Boost** at 0x31: `Boost` [6:5] raises the high-speed transmit amplitude by 3.7, 7.4 or 11.1% to make up for lossy board traces.
+- **USB IO & Power Management** at 0x39 (set 0x3A, clear 0x3B): `SwapDP/DM` [1] swaps D+ and D- so a board need not cross its traces. That is a board fix that must be set before the port is used, as tuning is.
+It also supports extended access (0x00 to 0x3F through the 0x2F escape), and reads 0x0424 and 0x0007 as its IDs.
+
 ## Root-port transaction translator option
 
 With `RootPortTt`, the companion port interface is not built, and full- and low-speed devices on a root port are served by a transaction translator inside the controller.
