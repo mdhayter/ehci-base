@@ -26,7 +26,7 @@ These are left out of the first version; each is a field in the capability regis
 - 64-bit addressing (`HCCPARAMS.ADDR64` is 0): data structures and buffers must be in the low 4 GiB.
 - A programmable frame list size (`HCCPARAMS.PROG_FRAME_LIST` is 0): the frame list is always 1024 entries.
 - Asynchronous schedule park mode (`HCCPARAMS.ASYNC_PARK` is 0).
-- Port indicators, the debug port and extended capabilities (no legacy BIOS hand-off).
+- EHCI optional features: port indicators (control of amber/green LED on each port), the debug port (USB 2.0 debug device for PCs in PCI capability) and extended capabilities (only used for legacy BIOS hand-off).
 - The EHCI 1.1 addendum features: link power management (LPM), per-port change events, and the prefetch hints.
 - USB 3: a later generation would use xHCI.
   The layers below the front end are meant to carry over (see [layers](#layers)).
