@@ -76,7 +76,7 @@ Each port's PHY registers are reached through `PHY_ACC_<n>` at the block's base,
 4. Check `ERR`: `OK`, `REFUSED` (a write to a register the controller owns), `NO_CLOCK` (the PHY is in reset, in low power mode or unpowered) or `TIMEOUT`.
    After a read, `DATA` holds the value.
 
-Writes are allowed to the scratch register (0x16 to 0x18) and the vendor-specific registers (0x30 to 0x3F and extended 0x80 to 0xFF) only; reads are allowed anywhere.
+Writes are allowed to the scratch register (0x16 to 0x18) and to addresses 0x30 and above only; reads are allowed anywhere.
 For the TUSB1210, the high-speed drive tuning is `VENDOR_SPECIFIC2` at extended address 0x80 (`IHSTX` [3:0], `ZHSDRV` [5:4], `DATAPOLARITY` [6]).
 
 `PHY_CTRL.RESET` holds a port's PHY in reset; release it after the PHY's minimum reset time and wait for `PHY_STATUS.CLK_RUNNING` before writing the tuning again.

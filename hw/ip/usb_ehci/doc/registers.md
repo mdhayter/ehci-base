@@ -221,7 +221,8 @@ Each port's PHY reset.
 ## PHY_ACC
 Access to the PHY's registers, one per port: PHY_ACC_0 for port 1, PHY_ACC_1 for port 2, and so on.
 Write the address, the data (for a write), WRITE and GO = 1 in one write; poll until BUSY reads 0, then read DONE, ERR and (for a read) DATA.
-Writes are allowed only to the scratch register (0x16 to 0x18) and the vendor-specific registers (0x30 to 0x3F, and extended addresses 0x80 to 0xFF); the controller owns the others.
+Writes are allowed only to the scratch register (0x16 to 0x18) and to addresses 0x30 and above (vendor-specific 0x30 to 0x3F, reserved 0x40 to 0x7F, vendor-specific extended 0x80 to 0xFF); the controller owns the others.
+The filter applies to the register reached, so an extended access to 0x00 to 0x3F is filtered as the immediate one is.
 Registers for ports above NumPorts read 0 and ignore writes.
 - Reset default: `0x0`
 - Reset mask: `0xfffffff`

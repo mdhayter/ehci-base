@@ -391,12 +391,13 @@ It is not built into the hardware: firmware provides it.
 - **`PHY_ACC_<n>`:** one access at a time per port, laid out like Synopsys DWC3's `GUSB2PHYACC`: `DATA` [7:0], `EXT_ADDR` [15:8], `ADDR` [21:16], `WRITE` [22], `BUSY` [23], `DONE` [24], `GO` [25], and our own `ERR` [27:26].
   Software writes the address, data, `WRITE` and `GO` in one write and polls `BUSY`.
 - **Reads** of any register, for example the vendor and product ID during bring-up.
-- **Writes** only to the scratch register (0x16 to 0x18) and the vendor-specific registers (0x30 to 0x3F, and extended addresses 0x80 to 0xFF).
+- **Writes** only to the scratch register (0x16 to 0x18) and to addresses 0x30 and above: the vendor-specific registers (0x30 to 0x3F, and extended 0x80 to 0xFF) and ULPI's reserved extended addresses 0x40 to 0x7F, which no PHY is known to use and no ULPI revision defines.
+  The filter applies to the register reached: in ULPI's extended space 0x00 to 0x3F are the immediate registers, so an extended write to 0x04 is still a write to Function Control and is refused.
   The adapter refuses a write to any other register, which it owns, and reports `ERR` = `REFUSED`.
   The scratch register is allowed because Linux's ULPI bus checks the interface by writing and reading it before it binds a PHY driver.
 - **Extended addresses:** `ADDR` = 0x2F with the address in `EXT_ADDR`, as in ULPI and DWC3; the TUSB1210's tuning is at 0x80.
 - **When:** the adapter serves an access only while its port is idle between transactions, as it does its own register writes.
-  With the PHY's clock stopped (reset, low power mode or no power) the access ends at once with `ERR` = `NO_CLOCK`, and an access the PHY does not complete ends with `ERR` = `TIMEOUT`, so software never waits for ever.
+  With the PHY's clock stopped (reset, low power mode or no power) the access ends at once with `ERR` = `NO_CLOCK`: it does not wake the PHY as ChipIdea's ULPI viewport can, since tuning is written while the port is powered and awake, and an access the PHY does not complete ends with `ERR` = `TIMEOUT`, so software never waits for ever.
 - **`PHY_CTRL.RESET`:** holds a port's PHY in reset, through the chip level's reset pin.
 - **`PHY_STATUS`:** each PHY's clock running (`CLK_RUNNING`), and the sticky `LOST` bit, with the `phy_lost` interrupt, for a PHY whose clock stopped when the controller had neither reset it nor put it in low power mode.
 - **After a PHY reset** the tuning is lost, and firmware writes it again (see [What resets the PHY](#what-resets-the-phy)).
@@ -596,7 +597,6 @@ No estimate is given yet for `usb_ehci` itself; the first will come from synthes
 - `HCCPARAMS.IST`: whether one microframe ahead is enough for the schedule engine to fetch an iTD or siTD in time, given DRAM latency in Mocha.
 - The DMA's outstanding read depth, from a measurement of DRAM latency in Mocha (see [DMA engine](#dma-engine)).
 - The source of `clk_usb_i` on an ASIC (the PHY macro's clock) and its relation to the bus clock.
-- Whether an access to a PHY in low power mode should wake it (as ChipIdea's ULPI viewport does) rather than end with `ERR` = `NO_CLOCK`.
 - Whether to keep the vendored `hw/vendor/elixir_hls_usb_host` once the rewrite is checked, or drop it before going upstream (see [the vendored copy](#the-vendored-copy)).
 
 ## References
