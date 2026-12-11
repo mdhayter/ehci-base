@@ -1,0 +1,31 @@
+// Copyright Mark Hayter.
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+//
+// The hand-written high-speed USB host link and transaction layer from elixir-hls's
+// atomvm-tang25k-usb-host (gateware/rtl/usb/*.v, Apache-2.0, by Masahiro). A one-time import:
+// the starting point for usb_ehci's link layers, restyled and re-clocked in hw/ip/usb_ehci/rtl.
+// See hw/vendor/README.md for the provenance and what each file is used for.
+{
+  name: "elixir_hls_usb_host",
+  target_dir: "elixir_hls_usb_host",
+  patch_dir: "patches/elixir_hls_usb_host",
+
+  upstream: {
+    url: "https://github.com/elixir-hls/atomvm-tang25k-usb-host.git",
+    // Pinned: the hand-written files are frozen upstream (the package now generates its RTL from
+    // Elixir sources as *_ehls.v), so the latest commit is the one to take.
+    rev: "ed95c0125da776d989d1cf8434fe85e8c3a3a459",
+  },
+
+  mapping: [
+    // The hand-written Verilog only; the generated *_ehls.v are excluded below.
+    // Patches: SPDX headers and a provenance line on each file.
+    {from: "gateware/rtl/usb", to: "rtl", patch_dir: "rtl"},
+    {from: "LICENSE", to: "LICENSE"},
+  ],
+
+  exclude_from_upstream: [
+    "gateware/rtl/usb/*_ehls.v",
+  ]
+}
