@@ -38,7 +38,10 @@
   ],
   param_list: [
     { name:    "NumPorts",
-      desc:    "Number of root-hub ports (1 to MaxPorts). Each port has its own UTMI+ PHY interface.",
+      desc:    '''
+               Number of root-hub ports: 1 or 2 in this version, though the register map has room for MaxPorts.
+               Each port has its own UTMI+ PHY interface; the ports share one transaction engine and one packet buffer.
+               ''',
       type:    "int",
       default: "1",
       local:   "false",
@@ -52,6 +55,16 @@
       type:    "int",
       default: "8",
       local:   "true"
+    },
+    { name:    "NumSlots",
+      desc:    '''
+               Number of 1024-byte packet buffer slots, 2 to 8, in one dual-clock RAM shared by the ports and by both directions.
+               2 gives no overlap between the wire and DMA; 4 (one RAMB36 on a 7-series FPGA) lets one packet move to or from memory while the next is on the wire.
+               ''',
+      type:    "int",
+      default: "4",
+      local:   "false",
+      expose:  "true"
     },
     { name:    "Companion",
       desc:    '''
@@ -242,6 +255,11 @@
         { bits: "6",
           name: "root_port_tt_stub",
           desc: "The root-port transaction translator is the stub: every split transaction to it ends with a transaction error.",
+          resval: "x"
+        }
+        { bits: "11:8",
+          name: "num_slots",
+          desc: "NumSlots: the 1024-byte packet buffer slots.",
           resval: "x"
         }
       ]

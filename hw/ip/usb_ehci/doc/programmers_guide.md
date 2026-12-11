@@ -9,7 +9,7 @@ The EHCI registers are at the block's base + 0x1000; register names below withou
 
 1. Wait for `STATUS.USB_ACTIVE` (at the block's base) to read 1: the PHY's clock is running and the USB side is out of reset.
    On a board with a ULPI PHY, the PHY must be powered and out of reset first.
-2. Read `BUILD_CONFIG` for the number of ports and the options built (`COMPANION`, `ROOT_PORT_TT`).
+2. Read `BUILD_CONFIG` for the number of ports, the packet buffer slots and the options built (`COMPANION`, `ROOT_PORT_TT`).
    `HCSPARAMS` gives the same port count to an EHCI driver.
 3. Reset the controller: write `USBCMD.HCRESET` = 1 and wait for it to read 0.
    `USBSTS.HCHALTED` is then 1.

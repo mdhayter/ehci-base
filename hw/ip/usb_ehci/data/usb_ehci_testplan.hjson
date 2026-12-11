@@ -89,7 +89,8 @@
     {
       name: isochronous_hs
       desc: '''
-            - High-speed isochronous IN and OUT with iTDs: up to three transactions per microframe (high-bandwidth), page crossing and the per-transaction status and length write-back.
+            - High-speed isochronous IN and OUT with iTDs: one packet per microframe, page crossing and the per-transaction status and length write-back.
+            - An iTD transaction or periodic queue head with Mult above 1 (high-bandwidth, not supported): check the documented result (see ../doc/architecture.md, "Open questions").
             '''
       stage: V2
       tests: ["usb_ehci_iso"]
@@ -104,6 +105,17 @@
             '''
       stage: V2
       tests: ["usb_ehci_split"]
+    }
+    {
+      name: packet_buffer
+      desc: '''
+            - With NumSlots 2, 4 and 8: back-to-back bulk IN, then bulk OUT, then both, with every slot used in one direction at a time.
+            - Slow DMA responses and a full packet buffer: transactions wait for a slot and run in a later microframe, with no protocol error, no lost data and no change to the data toggle.
+            - Maximum-size packets (512-byte bulk, 1024-byte interrupt and isochronous) in every slot.
+            - With NumPorts 2: both ports transfer in the same microframes, sharing the transaction engine and the slots.
+            '''
+      stage: V2
+      tests: ["usb_ehci_buffer"]
     }
     {
       name: frame_timing
