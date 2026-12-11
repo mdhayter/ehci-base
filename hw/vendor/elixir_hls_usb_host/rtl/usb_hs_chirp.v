@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_hs_chirp.v at
-// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in usb_host: only these
 // header lines were added. See hw/vendor/README.md.
 //
 // usb_hs_chirp.v — host side of the USB 2.0 high-speed detection handshake (§7.1.7.5).

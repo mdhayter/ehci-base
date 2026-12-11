@@ -15,7 +15,7 @@ index 2ed6db2..b9ac593 100644
 +// SPDX-License-Identifier: Apache-2.0
 +//
 +// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/ulpi_link.v at
-+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
++// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in usb_host: only these
 +// header lines were added. See hw/vendor/README.md.
 +//
  // ulpi_link.v — ULPI link layer for the USB3300 (ULPI_CLK = 60 MHz from the PHY's CLKOUT).
@@ -30,7 +30,7 @@ index 2823e18..5ecaf6e 100644
 +// SPDX-License-Identifier: Apache-2.0
 +//
 +// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_bufs.v at
-+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
++// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in usb_host: only these
 +// header lines were added. See hw/vendor/README.md.
 +//
  // usb_bufs.v — packet buffers between the CPU (sys clock, 32-bit words) and the USB
@@ -45,7 +45,7 @@ index f96cc13..5a2db2a 100644
 +// SPDX-License-Identifier: Apache-2.0
 +//
 +// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_bulk_in.v at
-+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
++// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in usb_host: only these
 +// header lines were added. See hw/vendor/README.md.
 +//
  // usb_bulk_in.v — continuous bulk IN (the RTL-SDR's IQ endpoint) in hardware (ULPI clock).
@@ -60,7 +60,7 @@ index dcc5c10..96c52a7 100644
 +// SPDX-License-Identifier: Apache-2.0
 +//
 +// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_hs_chirp.v at
-+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
++// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in usb_host: only these
 +// header lines were added. See hw/vendor/README.md.
 +//
  // usb_hs_chirp.v — host side of the USB 2.0 high-speed detection handshake (§7.1.7.5).
@@ -75,7 +75,7 @@ index 2a06945..6bd8c3c 100644
 +// SPDX-License-Identifier: Apache-2.0
 +//
 +// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_sof.v at
-+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
++// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in usb_host: only these
 +// header lines were added. See hw/vendor/README.md.
 +//
  // usb_sof.v — high-speed SOF generator (one SOF per 125 us microframe).
@@ -90,7 +90,7 @@ index 6da9f0f..b2d9e4b 100644
 +// SPDX-License-Identifier: Apache-2.0
 +//
 +// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_tx_mux.v at
-+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
++// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in usb_host: only these
 +// header lines were added. See hw/vendor/README.md.
 +//
  // usb_tx_mux.v — shares ulpi_link's transmit port between packet sources.
@@ -105,7 +105,7 @@ index 1e6603f..f3b78e6 100644
 +// SPDX-License-Identifier: Apache-2.0
 +//
 +// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_xact.v at
-+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
++// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in usb_host: only these
 +// header lines were added. See hw/vendor/README.md.
 +//
  // usb_xact.v — runs one USB high-speed transaction (ULPI clock).
@@ -120,7 +120,7 @@ index d8fb6cf..cbfd0a7 100644
 +// SPDX-License-Identifier: Apache-2.0
 +//
 +// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_xact_arb.v at
-+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
++// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in usb_host: only these
 +// header lines were added. See hw/vendor/README.md.
 +//
  // usb_xact_arb.v — shares usb_xact between the isochronous OUT engine, the CPU (one command at a
@@ -135,7 +135,7 @@ index 87efb5d..14f2da0 100644
 +// SPDX-License-Identifier: Apache-2.0
 +//
 +// From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/utmi_host_link.v at
-+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
++// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in usb_host: only these
 +// header lines were added. See hw/vendor/README.md.
 +//
  // utmi_host_link.v: the USB host's link for a PHY with a UTMI (a PHY in the FPGA, no ULPI): the client

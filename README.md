@@ -1,6 +1,6 @@
-# ehci-base
+# usb_host
 
-A USB 2.0 high-speed EHCI host controller for Pavona and Mocha, developed in its own repository and laid out so that it can go upstream to Pavona (or OpenTitan) unchanged.
+USB host controllers for Pavona and Mocha, developed in their own repository and laid out so that they can go upstream to Pavona (or OpenTitan) unchanged: `usb_ehci`, a USB 2.0 high-speed EHCI host controller, and (planned) `usb_ohci`, its full- and low-speed companion, built around SpinalHDL's UsbOhci.
 
 The repository follows Pavona's [directory structure][], [style guides][] and [comportability specification][]: the block is `hw/ip/usb_ehci`, with its description in `data/`, its documentation in `doc/` and, later, its RTL in `rtl/` and its testbench in `dv/`.
 Relative links in the documentation that point into Pavona's own `doc/` and `util/` directories resolve once the files are in Pavona's tree.

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // From github.com/elixir-hls/atomvm-tang25k-usb-host, gateware/rtl/usb/usb_bulk_in.v at
-// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in ehci-base: only these
+// ed95c0125da7 (licensed Apache-2.0 by the repository's LICENSE). Changed in usb_host: only these
 // header lines were added. See hw/vendor/README.md.
 //
 // usb_bulk_in.v — continuous bulk IN (the RTL-SDR's IQ endpoint) in hardware (ULPI clock).
