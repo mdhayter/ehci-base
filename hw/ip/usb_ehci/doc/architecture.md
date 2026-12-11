@@ -260,6 +260,35 @@ The USB3300 is the second PHY to keep working: the imported link was written and
   The upstream testbench's USB3300 model keeps running against the rewritten adapter after step 2, with the USB3300 values, and the TUSB1210's differences get their own model or test cases.
   The adapter's lint and simulation runs cover each PHY's set of values.
 
+### UTMI+ inside, ULPI outside
+
+UTMI+ and ULPI carry the same interface: ULPI is a 12-pin wrapper for UTMI+ between chips, with the control signals turned into PHY register writes and the status signals into RX CMD bytes.
+The controller uses UTMI+ because its logic only sets wires and reads `LineState`, because an ASIC PHY macro (classic USB 2.0 or eUSB2) presents UTMI+, and because a UTMI+ PHY model is simpler to verify against.
+Boards use ULPI because the PHYs on them (TUSB1210, USB3300, USB3320) are all ULPI, and the wider interface would gain nothing there: both run 480 Mbit/s, and ULPI meets timing on the Genesys 2.
+
+Through the adapter, a change of a UTMI+ control signal takes effect a few cycles later than with a native UTMI+ PHY, and later still if the PHY is busy receiving.
+The controller therefore waits for the effect it needs (a line state, or the adapter reporting a write done), and never assumes that a setting applies in the next cycle.
+The controller uses the 8-bit, 60 MHz form of UTMI+; a PHY macro offering only the 16-bit, 30 MHz form would need a width converter in front of it.
+
+### PHY register access
+
+The adapter owns the PHY's standard registers (Function Control, Interface Control, OTG Control): it changes them continually for reset, chirp, suspend, test modes and companion handover, so software must not write them.
+
+PHY tuning (high-speed drive strength and eye shape, in vendor-specific registers) depends on the PHY and the board, and may differ from port to port.
+It is not built into the hardware: firmware provides it.
+`usb_ehci` therefore has a per-port PHY register access path in its own register space at 0x0 (not the EHCI space), to the PHY adapter by a sideband outside UTMI+:
+
+- **Reads** of any register, for example the vendor and product ID during bring-up.
+- **Writes** to the vendor-specific registers only; the adapter refuses writes to the registers it owns.
+- **When:** the adapter serves an access only while its port is idle, as it does its own register writes.
+- **After a PHY reset** the tuning is lost and must be written again (see the open questions).
+- **On an ASIC** the chip-level glue maps the same requests to the PHY macro's own tuning inputs or control port.
+
+Charger detection (USB Battery Charging 1.2) also uses vendor-specific PHY registers.
+It matters for a USB-C port that powers or charges the system, not for the host ports on the current FPGA boards, and would use the same access path.
+
+The registers and the sideband are not yet in `usb_ehci.hjson`.
+
 ## Root-port transaction translator option
 
 With `RootPortTt`, the companion port interface is not built, and full- and low-speed devices on a root port are served by a transaction translator inside the controller.
@@ -423,6 +452,8 @@ No estimate is given yet for `usb_ehci` itself; the first will come from synthes
 - The companion on a PHY without serial mode (see [port control and routing](#port-control-and-routing)).
 - Whether to support more than one port in the first version, and if so whether ports share one transaction engine.
 - The source of `clk_usb_i` on an ASIC (the PHY macro's clock) and its relation to the bus clock.
+- Who writes PHY tuning again after a PHY reset: firmware, told by a status bit and interrupt, or the adapter, from a small per-port table that firmware fills (see [PHY register access](#phy-register-access)).
+- The register layout of PHY register access, and whether ULPI's extended register addresses are needed for the vendor registers of the PHYs tested.
 - Whether to keep the vendored `hw/vendor/elixir_hls_usb_host` once the rewrite is checked, or drop it before going upstream (see [the vendored copy](#the-vendored-copy)).
 
 ## References
