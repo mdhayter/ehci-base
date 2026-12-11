@@ -116,30 +116,32 @@ EHCI's interrupt threshold (`USBCMD.ITC`) delays `USBINT` and `USBERRINT` to the
 ## EHCI concepts
 
 This section explains the EHCI terms the rest of this document uses.
-The section numbers are those of the EHCI 1.0 specification.
+The section numbers are those of the [Enhanced Host Controller Interface Specification for Universal Serial Bus, revision 1.0](https://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/ehci-specification-for-usb.pdf) (Intel, 2002).
+Terms that come from USB itself cite the [Universal Serial Bus Specification, revision 2.0](https://www.usb.org/document-library/usb-20-specification) as "USB 2.0".
 
 ### Time
 
-- **Frame:** 1 ms, the unit of time of full- and low-speed USB.
+- **Frame (USB 2.0 sections 5.3.3 and 8.4.3):** 1 ms, the unit of time of full- and low-speed USB.
   A full-speed bus carries a start-of-frame (SOF) packet with an 11-bit frame number every frame.
-- **Microframe:** 125 µs, one eighth of a frame, the unit of time of high-speed USB.
+  Periodic transfers may use at most 90% of a full-speed frame (USB 2.0 section 5.6.4).
+- **Microframe (USB 2.0 section 5.3.3, EHCI section 4.5):** 125 µs, one eighth of a frame, the unit of time of high-speed USB.
   A high-speed bus carries an SOF every microframe; the eight SOFs of a frame have the same frame number.
-  USB 2.0 lets periodic (isochronous and interrupt) transfers use at most 80% of a microframe, so the rest is always left for control and bulk.
-- **`FRINDEX`:** the controller's microframe counter.
-  Bits [2:0] are the microframe within the frame, bits [13:3] the frame number sent in SOFs, and bits [12:3] index the periodic frame list.
+  USB 2.0 lets periodic (isochronous and interrupt) transfers use at most 80% of a microframe, so the rest is always left for control and bulk (USB 2.0 section 5.6.4).
+- **`FRINDEX` (section 2.3.4):** the controller's microframe counter.
+  Bits [2:0] are the microframe within the frame, bits [13:3] the frame number sent in SOFs, and bits [12:3] index the periodic frame list (bits [11:3] or [10:3] for the smaller lists).
 
 ### Schedules
 
-- **Periodic frame list (section 4.6):** an array in memory of 1024 link pointers (or 512 or 256, by `USBCMD` Frame List Size), one per frame, at `PERIODICLISTBASE`.
+- **Periodic frame list (sections 3.1 and 2.3.6):** an array in memory of 1024 link pointers (or 512 or 256, by `USBCMD` Frame List Size), one per frame, at `PERIODICLISTBASE`.
   Each entry points to the first element of that frame's periodic schedule.
-- **Periodic schedule (section 4.6):** the lists of iTDs, siTDs, QHs and FSTNs reached from the frame list, for isochronous and interrupt transfers.
+- **Periodic schedule (sections 4.6 and 4.10.7):** the lists of iTDs, siTDs, QHs and FSTNs reached from the frame list, for isochronous and interrupt transfers.
   The lists of different frames join into a tree: an interrupt QH polled every eighth frame is in every eighth entry's list, QHs with shorter intervals sit further down where those lists merge, and each QH is in memory once.
   The engine walks the current frame's list once per microframe.
 - **Asynchronous schedule (section 4.8):** a circular list of QHs at `ASYNCLISTADDR`, for control and bulk transfers.
   The engine walks it round-robin in whatever time the periodic schedule leaves in each microframe.
-- **Link pointer (section 3.1):** the 32-bit pointer that chains elements.
+- **Link pointer (sections 3.1 and 3.3.1):** the 32-bit pointer that chains elements.
   It holds a 32-byte-aligned address, a type field (`Typ`: iTD, QH, siTD or FSTN) so the engine knows what it will read, and a terminate bit (`T`) that ends the list.
-- **Reclamation (section 4.8.3):** the rule that stops the asynchronous walk when it has nothing to do.
+- **Reclamation (sections 4.8.3 and 4.8.6):** the rule that stops the asynchronous walk when it has nothing to do.
   One QH in the ring has its head-of-reclamation-list bit (`H`) set; if the engine comes back to it with no transaction done since it last passed it (`USBSTS.Reclamation` still 0), it stops until the next microframe instead of spinning on the ring.
 
 ### Elements
@@ -150,7 +152,7 @@ The section numbers are those of the EHCI 1.0 specification.
 - **Queue element transfer descriptor, qTD (section 3.5):** one piece of a transfer on a QH: a direction (`PID`), a byte count of up to 20 KiB in five buffer page pointers, and a status.
   A control transfer is three qTDs (setup, data, status); a large bulk transfer is a chain of them.
   Its interrupt-on-complete bit (`IOC`) asks for `USBSTS.USBINT` when it finishes.
-- **Overlay:** the copy of the current qTD's working fields kept in the QH.
+- **Overlay (sections 3.6.3 and 4.10.2):** the copy of the current qTD's working fields kept in the QH.
   The engine works on the overlay and writes it back, and copies the status, bytes left and data toggle into the qTD when the qTD completes, so software sees progress in both places.
 - **Isochronous transfer descriptor, iTD (section 3.3):** one frame of a high-speed isochronous endpoint.
   It has eight transaction records, one per microframe, each with its own length, buffer offset, status and `IOC`, and seven buffer page pointers shared by the eight.
@@ -163,10 +165,10 @@ The section numbers are those of the EHCI 1.0 specification.
 
 ### Transactions
 
-- **Transaction translator, TT:** the part of a high-speed hub that runs full- and low-speed transactions on its downstream ports for a high-speed host.
+- **Transaction translator, TT (USB 2.0 sections 5.10 and 11.14):** the part of a high-speed hub that runs full- and low-speed transactions on its downstream ports for a high-speed host.
   The host talks to it only in high-speed split transactions.
   The root-port TT option puts one in this controller's own ports (see [Root-port transaction translator option](#root-port-transaction-translator-option)).
-- **Split transaction (section 4.12):** a full- or low-speed transaction sent through a TT in two halves.
+- **Split transaction (sections 4.12.1 to 4.12.3):** a full- or low-speed transaction sent through a TT in two halves.
   The start-split (`SSPLIT`) hands the TT the token and any OUT data; the complete-split (`CSPLIT`) collects the result, IN data or handshake, one or more microframes later.
   Control and bulk splits are in the asynchronous schedule and retry the complete-split until the TT has an answer; periodic splits are timed by the masks.
 - **S-mask and C-mask (section 3.6.2):** two 8-bit fields of a QH or siTD, one bit per microframe of a frame.
@@ -174,24 +176,26 @@ The section numbers are those of the EHCI 1.0 specification.
   A QH with `S-mask` 0 is an asynchronous QH.
 - **High-bandwidth, `Mult` (sections 3.3 and 3.6.2):** a high-speed periodic endpoint may move up to three packets in one microframe.
   `Mult` in the iTD or QH gives the number.
-- **Data toggle:** USB's one-bit sequence number for data packets (`DATA0`, `DATA1`), which lets the receiver drop a repeated packet after a lost handshake.
+- **Data toggle (sections 3.5.3, 3.6.2 and 4.10.2):** USB's one-bit sequence number for data packets (`DATA0`, `DATA1`), which lets the receiver drop a repeated packet after a lost handshake.
   The QH's data toggle control bit (`DTC`) says whether the toggle comes from each qTD (control transfers) or is kept in the QH across qTDs (bulk and interrupt).
-- **Short packet and alternate next qTD:** an IN packet shorter than the maximum packet size ends a transfer early.
+- **Short packet and alternate next qTD (sections 3.5.2, 4.10.3 and 4.15.1.3):** an IN packet shorter than the maximum packet size ends a transfer early.
   The engine then follows the qTD's alternate next qTD pointer instead of its next qTD pointer, so software can send a short read straight to the transfer's status stage or to the next transfer.
-- **NAK counter:** the endpoint's NAK (not ready) handshakes are counted down from the QH's reload value (`RL`) in its `NakCnt`.
-  At zero, the engine skips the QH for the rest of this asynchronous walk, so a device that keeps saying NAK does not take all the bandwidth; the counter reloads at the start of the next walk.
-- **PING and NYET:** high-speed flow control for OUT endpoints.
-  NYET means the device took the packet but may not have room for the next; the engine then sends PING tokens, which carry no data, until the device answers ACK, and only then sends the next data packet.
-  The QH's status keeps the ping state between microframes.
-- **Error counter, `CERR`:** a 2-bit count of retries left, normally 3.
+- **NAK counter (section 4.9):** an asynchronous QH's NAK (not ready) handshakes, and NYETs to complete-splits, count down its `NakCnt` from the QH's reload value (`RL`); `RL` = 0 turns the counter off.
+  At zero, the engine skips the QH, so a device that keeps saying NAK does not take all the bandwidth.
+  The counters reload on the first pass round the list after an asynchronous start event: the move from the periodic to the asynchronous schedule in each microframe, or a restart after the walk has slept (sections 4.8.4 and 4.8.5).
+- **PING and NYET (section 4.11):** high-speed flow control for control and bulk OUT endpoints, not used for split transactions.
+  NYET means the device took the packet but may not have room for the next; NAK means it took nothing.
+  After either, or a missed handshake, the engine sends PING tokens, which carry no data, until the device answers ACK, and only then sends the next data packet.
+  The ping state bit in the QH's status keeps this between microframes.
+- **Error counter, `CERR` (sections 3.5.3, 4.10.3 and 4.15.1.1):** a 2-bit count of retries left, normally 3.
   Each transaction error (timeout, CRC, bad PID) counts it down and the transaction is retried; at zero the qTD gets the error status and the QH halts (`Halted`), stopping the queue until software clears it.
   A STALL handshake halts the queue at once.
 
 ### Software interaction
 
-- **Async advance doorbell (section 4.8.2):** software that removes a QH from the asynchronous list cannot free it while the engine may still hold its address.
+- **Async advance doorbell (sections 4.8.2 and 4.15.2.3):** software that removes a QH from the asynchronous list cannot free it while the engine may still hold its address.
   It sets `USBCMD.IAAD` and waits for `USBSTS.IAA`, which the engine sets when no pointer read before the doorbell is still in use.
-- **Interrupt threshold (section 2.3.1):** `USBCMD.ITC` delays completion and error interrupts to a microframe count, from 1 to 64, so a burst of completions makes one interrupt.
+- **Interrupt threshold (sections 2.3.1 and 4.15):** `USBCMD.ITC` delays completion and error interrupts to a microframe count, from 1 to 64, so a burst of completions makes one interrupt.
 - **Companion controllers and port routing (section 4.2):** EHCI handles only high-speed devices.
   At reset of a port, if the device is not high-speed, software sets `PORTSC.PO` (port owner) and the port is handed to a companion full-speed controller, here `usb_ohci`.
   `CONFIGFLAG` set to 0 gives every port to the companions, as before an EHCI driver loads.
@@ -216,7 +220,7 @@ This is the reason `HCCPARAMS.IST` is 1: software must not change an isochronous
 
 - **Queue heads and qTDs (section 4.10):** the engine fetches the QH, works on its overlay, and advances to the next qTD when one completes, writing back the overlay and the completed qTD's status, bytes left and data toggle.
   Short packets follow the alternate next qTD pointer.
-  NAKs reload the NAK counter (`RL`, `NakCnt`); high-speed OUT endpoints use PING after NYET.
+  NAKs count down the NAK counter (`NakCnt`, reloaded from `RL`); high-speed OUT endpoints use PING after NYET or NAK.
   The error counter (`CERR`) counts down on transaction errors and halts the queue at zero.
 - **Interrupt QHs (section 4.12):** QHs in the periodic list run in the microframes of their start mask (`S-mask`); split ones run their complete-splits in the microframes of their complete mask (`C-mask`).
 - **iTDs (section 4.7):** high-speed isochronous, up to eight transactions per frame, each with up to three packets per microframe (high-bandwidth: `Mult`), with per-transaction length and status written back.
@@ -541,8 +545,8 @@ No estimate is given yet for `usb_ehci` itself; the first will come from synthes
 
 ## References
 
-- Enhanced Host Controller Interface Specification for Universal Serial Bus, revision 1.0 (Intel, 2002).
-- Universal Serial Bus Specification, revision 2.0, with its ECNs (USB-IF).
+- [Enhanced Host Controller Interface Specification for Universal Serial Bus, revision 1.0](https://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/ehci-specification-for-usb.pdf) (Intel, 2002).
+- [Universal Serial Bus Specification, revision 2.0](https://www.usb.org/document-library/usb-20-specification), with its ECNs (USB-IF).
 - UTMI+ Specification, revision 1.0 (USB-IF, 2004), and UTMI Specification 1.05 (Intel).
 - UTMI+ Low Pin Interface (ULPI) Specification, revision 1.1 (2004).
 - Embedded USB2 (eUSB2) Physical Layer Supplement to the USB Revision 2.0 Specification, revision 1.2 (USB-IF, 2021).
