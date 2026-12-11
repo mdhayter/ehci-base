@@ -31,6 +31,12 @@ These are left out of the first version; each is a field in the capability regis
 - USB 3: a later generation would use xHCI.
   The layers below the front end are meant to carry over (see [layers](#layers)).
 
+These are also left out of the first version, with no capability field to say so:
+
+- High-bandwidth isochronous and interrupt endpoints (`Mult` 2 or 3, up to three packets in one microframe): the controller runs one packet per microframe for each iTD transaction or periodic QH (see [packet buffers](#packet-buffers-and-turnaround)).
+- PHYs without the full- and low-speed serial mode (see [routing to the companion](#port-control-and-routing)).
+- More than two ports: `NumPorts` is 1 or 2, though the registers have room for eight (`MaxPorts`).
+
 ## Layers
 
 The controller is a stack of layers, each with a narrow interface to the next.
@@ -223,7 +229,7 @@ This is the reason `HCCPARAMS.IST` is 1: software must not change an isochronous
   NAKs count down the NAK counter (`NakCnt`, reloaded from `RL`); high-speed OUT endpoints use PING after NYET or NAK.
   The error counter (`CERR`) counts down on transaction errors and halts the queue at zero.
 - **Interrupt QHs (section 4.12):** QHs in the periodic list run in the microframes of their start mask (`S-mask`); split ones run their complete-splits in the microframes of their complete mask (`C-mask`).
-- **iTDs (section 4.7):** high-speed isochronous, up to eight transactions per frame, each with up to three packets per microframe (high-bandwidth: `Mult`), with per-transaction length and status written back.
+- **iTDs (section 4.7):** high-speed isochronous, up to eight transactions per frame, each of one packet in its microframe (high-bandwidth, `Mult` above 1, is not supported), with per-transaction length and status written back.
 - **siTDs (section 4.12.3):** full-speed isochronous through a hub's transaction translator, with start- and complete-splits by microframe mask.
 - **FSTNs (section 4.12.2.2):** used only to save the place in a frame's periodic list for split interrupt transactions that span a frame boundary.
   Linux's EHCI driver does not create them; they are supported last (phase d).
@@ -242,7 +248,8 @@ If profiling shows the descriptor reads limit throughput, a small cache of the n
   32-bit TL-UL, the width Pavona's crossbar uses.
 - **Requests:** descriptor reads and write-backs from the schedule engine (16 to 64 bytes each), and data bursts between memory and the packet buffers, split at 4 KiB page boundaries as EHCI's buffer pointers require.
 - **Outstanding requests:** several, with responses in order (Pavona's crossbar returns a host's responses in order).
-  At least 4 outstanding reads are needed to cover the latency of DRAM behind Mocha's bridges; the depth is a parameter.
+  TL-UL accesses are single 32-bit beats, so throughput is about outstanding requests × 4 bytes ÷ memory latency: keeping up with back-to-back bulk (about 53 Mbyte/s) needs about 13 outstanding reads at 1 us latency, and 4 at 300 ns.
+  The depth is a parameter, set from a measurement of the latency of DRAM behind Mocha's bridges.
 - **Errors:** an error response sets `USBSTS.HSE`, records the address in `DMA_ERR_ADDR` and halts the controller, as EHCI section 4.15.2.4 asks.
   A TL-UL integrity error on a response also raises the fatal alert.
 - **Memory the controller may reach:** only what holds EHCI data structures and buffers.
@@ -258,15 +265,27 @@ A high-speed host cannot wait for memory in the middle of a transaction:
 - An OUT data packet must be sent byte after byte once it starts, so the whole packet (up to 512 bytes for bulk, 1024 for isochronous and interrupt) is in the buffer before the token is sent.
 - An IN data packet arrives at 60 Mbyte/s and must be acknowledged within the bus turnaround time (at most 192 bit times, USB 2.0 section 7.1.18.2), so it goes into the buffer and the ACK is sent from the USB side; the data is written to memory afterwards.
 
-The buffers are dual-clock RAM, in slots of 1024 bytes, enough for one maximum-size packet each.
-Four slots are planned: two for OUT (one being sent, one being filled for the next transaction) and two for IN (one being received, one being written to memory).
-High-bandwidth isochronous (three 1024-byte packets in one microframe) needs more slots; the number of slots is a parameter, and the scheduler only starts a transaction whose slot is ready.
+The packet buffer is one dual-clock RAM shared by all the ports, since the one transaction engine runs one transaction at a time and USB 2.0 is half-duplex.
+One RAM port is in `clk_usb_i`, for the wire; the other is in `clk_i`, for DMA.
+
+- **Slots:** `NumSlots` slots of 1024 bytes each, enough for any packet the controller sends or receives (64 bytes for control, 512 for high-speed bulk, up to 1024 for high-speed interrupt and isochronous).
+  The default is 4 slots, 4 KiB: one RAMB36 on the Genesys 2.
+  `NumSlots` may be 2 to 8: 2 gives no overlap between the wire and DMA (about half the bulk throughput), 8 gives deeper prefetch at twice the RAM.
+- **A shared pool:** any slot serves either direction, taken from a free list when the schedule engine queues a transaction and returned when its data has gone to memory (IN) or on the wire (OUT).
+  A disk read can then use all the slots for IN data, and a write all of them for OUT, where a fixed split would leave half of them idle.
+- **Double buffering:** with two or more slots in use in one direction, one packet is on the wire while the next moves between the buffer and memory.
+  Back-to-back 512-byte bulk packets take about 9.6 us each (13 per microframe), so DMA must sustain about 53 Mbyte/s to keep the wire busy.
+- **Never a correctness problem:** the scheduler starts a transaction only when its slot is ready (OUT data in the buffer, or a free slot for IN data), so too few slots, or slow memory, cost throughput but never a protocol error.
+
+Slots of 512 bytes, with a larger packet taking two adjacent slots, or a variable-size ring per direction would use the RAM better for small packets.
+They need a more complex allocator, and small packets are limited by descriptor fetches rather than by buffer space, so fixed 1024-byte slots are used.
 
 ## Transaction engine and microframe scheduler
 
-The transaction engine runs one transaction at a time: SETUP, OUT, IN or PING, optionally preceded by a start- or complete-split token (`SSPLIT`, `CSPLIT`), and for high-bandwidth isochronous the DATA2, DATA1 and MDATA sequences.
+The transaction engine runs one transaction at a time: SETUP, OUT, IN or PING, optionally preceded by a start- or complete-split token (`SSPLIT`, `CSPLIT`).
+It does not need the high-bandwidth PID sequences (DATA2, DATA1, MDATA), since high-bandwidth endpoints are not supported.
 It generates CRC5 and CRC16, checks received CRC16, applies the turnaround timeout and reports the handshake or data PID.
-Its starting point is the imported `usb_xact.v`, which already does all of this except the high-bandwidth PID sequences.
+Its starting point is the imported `usb_xact.v`, which already does all of this.
 
 The microframe scheduler in front of it takes requests from the schedule engine's FIFO and starts each only if it fits before the next SOF, from the packet length and the bit-stuffing worst case (USB 2.0 section 5.11.3).
 This replaces the imported engine's fixed guard window (`GUARD_LO`, `GUARD_HI`).
@@ -280,7 +299,8 @@ A transmit arbiter shares it between the chirp sequencer, the SOF generator and 
 The frame timer counts microframes (7500 `clk_usb_i` cycles each), generates the SOF token at the start of each one with the frame number from `FRINDEX[13:3]`, and gives the scheduler the time left in the microframe.
 It runs whenever the controller runs, so `FRINDEX` advances only then, as EHCI requires.
 
-With more than one port, each port has its own link, PHY interface and frame timer phase, and the transaction engine runs on one port at a time; ports are not expected to transfer at the same time in the first version.
+The first version supports one or two ports (`NumPorts`); the registers have room for eight (`MaxPorts`), so more ports need no change to the register map.
+With two ports, each has its own link, PHY interface and frame timer phase, and they share one transaction engine and one packet buffer: the engine runs on one port at a time, so the ports take turns within each microframe.
 
 ## Port control and routing
 
@@ -303,8 +323,9 @@ The port power switch follows the owner: `PORTSC.PP` while this controller owns 
 
 A disconnect while the companion owns a port returns the port to this controller (`PO` clears), so that the next device is checked for high speed first.
 
-**Open point:** a UTMI+ PHY macro may not offer the serial mode (it is optional in UTMI+, and eUSB2 PHYs leave it out).
-On such a PHY the companion would need the PHY's full-speed parallel mode instead, which `usb_ohci` does not have, or the root-port transaction translator.
+**PHYs without serial mode are not supported for now.**
+A UTMI+ PHY macro may not offer the serial mode (it is optional in UTMI+, and eUSB2 PHYs leave it out).
+On such a PHY the companion would need the PHY's full-speed parallel mode instead, which `usb_ohci` does not have, or the root-port transaction translator; either is later work.
 
 ## PHY adapter
 
@@ -452,7 +473,7 @@ The plan for each file:
 | `utmi_host_link.v` | Reference for the link's UTMI+ side | Its USB3300 register emulation is not needed |
 | `usb_hs_chirp.v` | Port control's reset and chirp sequencer | Started by `PORTSC.PR`, timed in hardware rather than armed by software |
 | `usb_sof.v` | Frame timer | Frame number from `FRINDEX`; microframe budget for the scheduler |
-| `usb_xact.v` | Transaction engine | Requests from the scheduler FIFO, data from the packet buffer slots, high-bandwidth PIDs, no fixed guard window |
+| `usb_xact.v` | Transaction engine | Requests from the scheduler FIFO, data from the packet buffer slots, no fixed guard window |
 | `usb_tx_mux.v` | Transmit arbiter | None |
 | `usb_xact_arb.v`, `usb_bufs.v`, `usb_bulk_in.v` | Not used | Reference only |
 
@@ -489,7 +510,7 @@ Pavona's vendoring keeps third-party code with local patches, which suits code w
 None of that applies here:
 
 - **The changes are a rewrite, not a fix.**
-  Besides the restyle, `ulpi_link.v` gains a UTMI+ client side, serial mode for the companion and parameters for the TUSB1210's differences, and the transaction engine gains split transactions, `PING` and high-bandwidth PIDs.
+  Besides the restyle, `ulpi_link.v` gains a UTMI+ client side, serial mode for the companion and parameters for the TUSB1210's differences, and the transaction engine gains split transactions and `PING`.
   A patch series that rewrites most lines cannot be reviewed as patches, and would need rebasing by hand at every re-vendor.
 - **There is no upstream to follow.**
   The hand-written Verilog has been frozen since 2026-11-03.
@@ -543,7 +564,7 @@ Each phase ends with something that works on the board.
 - **b. Companion handover:** full- and low-speed devices on a root port go to `usb_ohci`.
 - **c. Periodic schedule with interrupt QHs:** high-speed hubs (their status endpoint is interrupt).
 - **d. Split transactions:** full- and low-speed devices behind a high-speed hub; FSTNs.
-- **e. Isochronous:** iTDs and siTDs, for cameras and audio.
+- **e. Isochronous:** iTDs and siTDs, for cameras and audio, one packet per microframe (no high-bandwidth endpoints).
 - **Root-port transaction translator:** replacing the stub, once split transactions work (they build most of what the translator needs; see [root_port_tt.md](root_port_tt.md)).
 
 The ULPI timing check on the Genesys 2 is done (see [PHY adapter](#phy-adapter)); repeat it on the restyled link before phase a.
@@ -559,10 +580,9 @@ No estimate is given yet for `usb_ehci` itself; the first will come from synthes
 
 ## Open questions
 
-- The number and size of packet buffer slots, and whether high-bandwidth isochronous is in the first version.
+- What the controller reports for an iTD transaction or periodic QH with `Mult` above 1, which it does not support: run one packet and mark the rest as an error, or halt.
 - `HCCPARAMS.IST`: whether one microframe ahead is enough for the schedule engine to fetch an iTD or siTD in time, given DRAM latency in Mocha.
-- The companion on a PHY without serial mode (see [port control and routing](#port-control-and-routing)).
-- Whether to support more than one port in the first version, and if so whether ports share one transaction engine.
+- The DMA's outstanding read depth, from a measurement of DRAM latency in Mocha (see [DMA engine](#dma-engine)).
 - The source of `clk_usb_i` on an ASIC (the PHY macro's clock) and its relation to the bus clock.
 - The register layout of PHY register access, and the status bit and interrupt for loss of the PHY's power (see [What resets the PHY](#what-resets-the-phy)).
 - Whether to keep the vendored `hw/vendor/elixir_hls_usb_host` once the rewrite is checked, or drop it before going upstream (see [the vendored copy](#the-vendored-copy)).
