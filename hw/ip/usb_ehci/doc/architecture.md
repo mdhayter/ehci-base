@@ -370,13 +370,36 @@ It is not built into the hardware: firmware provides it.
 - **Reads** of any register, for example the vendor and product ID during bring-up.
 - **Writes** to the vendor-specific registers only; the adapter refuses writes to the registers it owns.
 - **When:** the adapter serves an access only while its port is idle, as it does its own register writes.
-- **After a PHY reset** the tuning is lost and must be written again (see the open questions).
+- **After a PHY reset** the tuning is lost, and firmware writes it again (see [What resets the PHY](#what-resets-the-phy)).
 - **On an ASIC** the chip-level glue maps the same requests to the PHY macro's own tuning inputs or control port.
 
 Charger detection (USB Battery Charging 1.2) also uses vendor-specific PHY registers.
 It matters for a USB-C port that powers or charges the system, not for the host ports on the current FPGA boards, and would use the same access path.
 
 The registers and the sideband are not yet in `usb_ehci.hjson`.
+
+#### What resets the PHY
+
+Only firmware writes the tuning; there is no copy in hardware to replay.
+That works because every PHY reset either follows something software did, or is a power event that software must handle anyway.
+The TUSB1210's registers, the vendor ones included, return to their defaults when its `RESETB` pin is low, when a supply is missing or when `CS` is low (TUSB1210 data sheet, section 7.3.1.1.5).
+
+- **A USB port reset does not reset the PHY.**
+  A port reset (`PORTSC.PR`) is bus signalling: the adapter drives SE0 and, for a high-speed device, the chirp handshake, through the registers it owns (`OpMode`, `XcvrSelect`, `TermSelect`).
+  The PHY's registers are untouched, and so are attach and detach, suspend and resume (`SuspendM` keeps the registers), and the handover of a port to the companion.
+- **The Function Control `Reset` bit does not clear the registers either.**
+  It resets the PHY's transceiver core but "does not reset the ULPI interface or ULPI register set" (TUSB1210 data sheet, `FUNC_CTRL`), so the adapter may use it at start-up or on request without losing the tuning.
+- **The PHY's reset pin:** driven by the chip level, from the block's reset and the adapter's reset request.
+  Software causes both: a chip reset restarts the firmware, and a block reset (for example through the reset manager) is followed by the driver's start-up, which writes the tuning before the port is powered (`PORTSC.PP`) and handed to this controller (`CONFIGFLAG`).
+- **`USBCMD.HCRESET` does not reset the PHY** (see the theory of operation), so the EHCI driver's resets, which Linux does at start-up and after errors, keep the tuning without a PHY driver.
+- **The adapter never resets the PHY on its own.**
+  If the PHY stops answering, the adapter reports it and software decides what to do.
+- **Loss of the PHY's power** is the one reset software does not cause: a supply glitch, or a PHY powered separately from the chip.
+  The adapter sees the PHY's clock stop and restart, with `DIR` high while the PHY starts.
+  It sets a sticky status bit and raises an interrupt; the port's state is lost anyway, and firmware writes the tuning again before it powers the port.
+  On the current boards the PHY shares the board's supply, so this means the whole board browned out.
+
+The TUSB1210's tuning (`ZHSDRV`, high-speed output impedance, and `IHSTX`, drive strength, in `VENDOR_SPECIFIC2`) is at address 0x80, beyond ULPI's 6-bit immediate addresses, so the access path must use ULPI's extended register addressing.
 
 ## Root-port transaction translator option
 
@@ -541,8 +564,7 @@ No estimate is given yet for `usb_ehci` itself; the first will come from synthes
 - The companion on a PHY without serial mode (see [port control and routing](#port-control-and-routing)).
 - Whether to support more than one port in the first version, and if so whether ports share one transaction engine.
 - The source of `clk_usb_i` on an ASIC (the PHY macro's clock) and its relation to the bus clock.
-- Who writes PHY tuning again after a PHY reset: firmware, told by a status bit and interrupt, or the adapter, from a small per-port table that firmware fills (see [PHY register access](#phy-register-access)).
-- The register layout of PHY register access, and whether ULPI's extended register addresses are needed for the vendor registers of the PHYs tested.
+- The register layout of PHY register access, and the status bit and interrupt for loss of the PHY's power (see [What resets the PHY](#what-resets-the-phy)).
 - Whether to keep the vendored `hw/vendor/elixir_hls_usb_host` once the rewrite is checked, or drop it before going upstream (see [the vendored copy](#the-vendored-copy)).
 
 ## References
