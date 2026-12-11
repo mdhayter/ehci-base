@@ -71,7 +71,7 @@ Link iTDs (high-speed isochronous) and siTDs (full-speed isochronous through a t
 Each port's PHY registers are reached through `PHY_ACC_<n>` at the block's base, one register per port: `PHY_ACC_0` for port 1, `PHY_ACC_1` for port 2.
 
 1. Wait for `PHY_ACC_<n>.BUSY` to read 0.
-2. Write in one write: `ADDR`, `EXT_ADDR` for an extended address (with `ADDR` = 0x2F), `DATA` and `WRITE` = 1 for a write, and `GO` = 1.
+2. Write in one write: `ADDR` (0x00 to 0xFF; the controller uses ULPI's extended access above 0x3F), `DATA` and `WRITE` = 1 for a write, and `GO` = 1.
 3. Poll until `BUSY` reads 0, with a timeout; the access waits for the port to be idle between transactions, so it takes up to a few tens of microseconds.
 4. Check `ERR`: `OK`, `REFUSED` (a write to a register the controller owns), `NO_CLOCK` (the PHY is in reset, in low power mode or unpowered) or `TIMEOUT`.
    After a read, `DATA` holds the value.
@@ -83,7 +83,7 @@ For the TUSB1210, the high-speed drive tuning is `VENDOR_SPECIFIC2` at extended 
 A port reset (`PORTSC.PR`), `USBCMD.HCRESET`, suspend and resume do not reset the PHY, and its tuning stays.
 
 **Linux.**
-A small platform driver registers each port with Linux's ULPI bus (`ulpi_register_interface`), with read and write functions copied from `drivers/usb/dwc3/ulpi.c` (the `PHY_ACC_<n>` layout matches DWC3's `GUSB2PHYACC`).
+A small platform driver registers each port with Linux's ULPI bus (`ulpi_register_interface`), with read and write functions copied from `drivers/usb/dwc3/ulpi.c` (the `PHY_ACC_<n>` bits match DWC3's `GUSB2PHYACC`, except that the 8-bit address goes straight in `ADDR` at [15:8]).
 The ULPI bus checks the scratch register, reads the PHY's IDs and binds `phy-tusb1210`, which writes the tuning from the device-tree properties `ihstx`, `zhsdrv` and `datapolarity`.
 
 ## Interrupt Handling

@@ -288,8 +288,9 @@
     }
 
     // PHY register access, one register per port (see ../doc/architecture.md, "PHY register
-    // access"). The layout of PHY_ACC follows Synopsys DWC3's GUSB2PHYACC, so that a driver for
-    // Linux's ULPI bus is a copy of dwc3/ulpi.c.
+    // access"). PHY_ACC keeps the bit positions of Synopsys DWC3's GUSB2PHYACC, except for one
+    // 8-bit address in place of DWC3's two, so that a driver for Linux's ULPI bus is a copy of
+    // dwc3/ulpi.c with a simpler address macro.
     { name: "PHY_STATUS",
       desc: '''
             Each port's PHY, synchronised to clk_i.
@@ -357,13 +358,11 @@
             resval: "0"
           }
           { bits: "15:8",
-            name: "ext_addr",
-            desc: "The extended register address, used when ADDR is 0x2F (ULPI's extended register access).",
-            resval: "0"
-          }
-          { bits: "21:16",
             name: "addr",
-            desc: "The register address, 0x00 to 0x3F; 0x2F selects the extended address in EXT_ADDR.",
+            desc: '''
+                  The register address, 0x00 to 0xFF.
+                  The controller uses ULPI's immediate access for 0x00 to 0x3F and its extended access (the 0x2F escape) for 0x40 to 0xFF, so a PHY without extended registers works for the immediate range.
+                  ''',
             resval: "0"
           }
           { bits: "22",

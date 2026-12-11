@@ -388,14 +388,17 @@ PHY tuning (high-speed drive strength and eye shape, in vendor-specific register
 It is not built into the hardware: firmware provides it.
 `usb_ehci` therefore has a PHY register access path in its own register space at 0x0 (not the EHCI space), one register per port, to the PHY adapter by a sideband outside UTMI+:
 
-- **`PHY_ACC_<n>`:** one access at a time per port, laid out like Synopsys DWC3's `GUSB2PHYACC`: `DATA` [7:0], `EXT_ADDR` [15:8], `ADDR` [21:16], `WRITE` [22], `BUSY` [23], `DONE` [24], `GO` [25], and our own `ERR` [27:26].
+- **`PHY_ACC_<n>`:** one access at a time per port, with the bit positions of Synopsys DWC3's `GUSB2PHYACC` but one 8-bit address: `DATA` [7:0], `ADDR` [15:8], `WRITE` [22], `BUSY` [23], `DONE` [24], `GO` [25], and our own `ERR` [27:26].
   Software writes the address, data, `WRITE` and `GO` in one write and polls `BUSY`.
 - **Reads** of any register, for example the vendor and product ID during bring-up.
 - **Writes** only to the scratch register (0x16 to 0x18) and to addresses 0x30 and above: the vendor-specific registers (0x30 to 0x3F, and extended 0x80 to 0xFF) and ULPI's reserved extended addresses 0x40 to 0x7F, which no PHY is known to use and no ULPI revision defines.
   The filter applies to the register reached: in ULPI's extended space 0x00 to 0x3F are the immediate registers, so an extended write to 0x04 is still a write to Function Control and is refused.
   The adapter refuses a write to any other register, which it owns, and reports `ERR` = `REFUSED`.
   The scratch register is allowed because Linux's ULPI bus checks the interface by writing and reading it before it binds a PHY driver.
-- **Extended addresses:** `ADDR` = 0x2F with the address in `EXT_ADDR`, as in ULPI and DWC3; the TUSB1210's tuning is at 0x80.
+- **One address, 0x00 to 0xFF:** ULPI's command byte has a 6-bit address, and 0x2F in it is an escape to an extended access whose 8-bit address follows.
+  DWC3 makes software choose (`ADDR` = 0x2F with the address in a second field); here the adapter chooses: immediate access for 0x00 to 0x3F, extended for 0x40 to 0xFF.
+  Extended 0x00 to 0x3F are the same registers as immediate ones, so nothing is lost, and a PHY without extended registers still works for the immediate range.
+  The TUSB1210's tuning is at 0x80.
 - **When:** the adapter serves an access only while its port is idle between transactions, as it does its own register writes.
   With the PHY's clock stopped (reset, low power mode or no power) the access ends at once with `ERR` = `NO_CLOCK`: it does not wake the PHY as ChipIdea's ULPI viewport can, since tuning is written while the port is powered and awake, and an access the PHY does not complete ends with `ERR` = `TIMEOUT`, so software never waits for ever.
 - **`PHY_CTRL.RESET`:** holds a port's PHY in reset, through the chip level's reset pin.
@@ -405,7 +408,7 @@ It is not built into the hardware: firmware provides it.
 
 **Software.**
 Boot firmware, TinyUSB and U-Boot write `PHY_ACC_<n>` directly.
-For Linux, a small platform driver registers each port with Linux's ULPI bus (`ulpi_register_interface`), with read and write functions copied from `drivers/usb/dwc3/ulpi.c`.
+For Linux, a small platform driver registers each port with Linux's ULPI bus (`ulpi_register_interface`), with read and write functions copied from `drivers/usb/dwc3/ulpi.c` and the address put straight in `ADDR`.
 The ULPI bus reads the PHY's IDs and binds its driver: for the TUSB1210, `phy-tusb1210`, which writes `VENDOR_SPECIFIC2` from the device-tree properties `ihstx`, `zhsdrv` and `datapolarity`.
 So the tuning for each board and port lives in the device tree.
 

@@ -121,8 +121,7 @@
       name: phy_access
       desc: '''
             - Read the PHY model's vendor and product ID through PHY_ACC, and write and read back the scratch register.
-            - Write and read back registers at immediate addresses 0x30 to 0x3F and extended addresses 0x40 to 0xFF (ADDR 0x2F).
-            - Extended accesses to 0x00 to 0x3F reach the same registers as immediate ones and are filtered the same way.
+            - Write and read back registers at addresses 0x30 to 0xFF: check on the ULPI bus that 0x00 to 0x3F use immediate access and 0x40 to 0xFF extended access (the 0x2F escape).
             - Writes to every other address end with ERR = REFUSED and leave the PHY model's register unchanged; reads of them succeed.
             - Accesses while the port is transferring wait for it to be idle and do not disturb its transactions; accesses to two ports at once.
             - ERR = NO_CLOCK with the PHY in reset (PHY_CTRL.RESET) or low power mode, and ERR = TIMEOUT from a PHY model that stops answering.

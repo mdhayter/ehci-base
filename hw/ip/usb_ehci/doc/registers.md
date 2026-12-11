@@ -225,7 +225,7 @@ Writes are allowed only to the scratch register (0x16 to 0x18) and to addresses 
 The filter applies to the register reached, so an extended access to 0x00 to 0x3F is filtered as the immediate one is.
 Registers for ports above NumPorts read 0 and ignore writes.
 - Reset default: `0x0`
-- Reset mask: `0xfffffff`
+- Reset mask: `0xfc0ffff`
 
 ### Instances
 
@@ -244,20 +244,20 @@ Registers for ports above NumPorts read 0 and ignore writes.
 ### Fields
 
 ```wavejson
-{"reg": [{"name": "data", "bits": 8, "attr": ["rw"], "rotate": 0}, {"name": "ext_addr", "bits": 8, "attr": ["rw"], "rotate": 0}, {"name": "addr", "bits": 6, "attr": ["rw"], "rotate": 0}, {"name": "write", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "busy", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "done", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "go", "bits": 1, "attr": ["r0w1c"], "rotate": -90}, {"name": "err", "bits": 2, "attr": ["ro"], "rotate": -90}, {"bits": 4}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
+{"reg": [{"name": "data", "bits": 8, "attr": ["rw"], "rotate": 0}, {"name": "addr", "bits": 8, "attr": ["rw"], "rotate": 0}, {"bits": 6}, {"name": "write", "bits": 1, "attr": ["rw"], "rotate": -90}, {"name": "busy", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "done", "bits": 1, "attr": ["ro"], "rotate": -90}, {"name": "go", "bits": 1, "attr": ["r0w1c"], "rotate": -90}, {"name": "err", "bits": 2, "attr": ["ro"], "rotate": -90}, {"bits": 4}], "config": {"lanes": 1, "fontsize": 10, "vspace": 80}}
 ```
 
-|  Bits  |  Type  |  Reset  | Name                           |
-|:------:|:------:|:-------:|:-------------------------------|
-| 31:28  |        |         | Reserved                       |
-| 27:26  |   ro   |   0x0   | [err](#phy_acc--err)           |
-|   25   | r0w1c  |   0x0   | [go](#phy_acc--go)             |
-|   24   |   ro   |   0x0   | [done](#phy_acc--done)         |
-|   23   |   ro   |   0x0   | [busy](#phy_acc--busy)         |
-|   22   |   rw   |   0x0   | [write](#phy_acc--write)       |
-| 21:16  |   rw   |   0x0   | [addr](#phy_acc--addr)         |
-|  15:8  |   rw   |   0x0   | [ext_addr](#phy_acc--ext_addr) |
-|  7:0   |   rw   |   0x0   | [data](#phy_acc--data)         |
+|  Bits  |  Type  |  Reset  | Name                     |
+|:------:|:------:|:-------:|:-------------------------|
+| 31:28  |        |         | Reserved                 |
+| 27:26  |   ro   |   0x0   | [err](#phy_acc--err)     |
+|   25   | r0w1c  |   0x0   | [go](#phy_acc--go)       |
+|   24   |   ro   |   0x0   | [done](#phy_acc--done)   |
+|   23   |   ro   |   0x0   | [busy](#phy_acc--busy)   |
+|   22   |   rw   |   0x0   | [write](#phy_acc--write) |
+| 21:16  |        |         | Reserved                 |
+|  15:8  |   rw   |   0x0   | [addr](#phy_acc--addr)   |
+|  7:0   |   rw   |   0x0   | [data](#phy_acc--data)   |
 
 ### PHY_ACC . err
 The result of the last access.
@@ -283,10 +283,8 @@ The access is in progress; the controller waits for the port to be idle between 
 1: write DATA to the register. 0: read it.
 
 ### PHY_ACC . addr
-The register address, 0x00 to 0x3F; 0x2F selects the extended address in EXT_ADDR.
-
-### PHY_ACC . ext_addr
-The extended register address, used when ADDR is 0x2F (ULPI's extended register access).
+The register address, 0x00 to 0xFF.
+The controller uses ULPI's immediate access for 0x00 to 0x3F and its extended access (the 0x2F escape) for 0x40 to 0xFF, so a PHY without extended registers works for the immediate range.
 
 ### PHY_ACC . data
 For a write, the value to write. After a read, the value read.
