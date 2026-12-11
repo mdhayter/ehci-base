@@ -12,7 +12,7 @@ The [architecture](doc/architecture.md) describes how it is to be built.
 
 - USB 2.0 high-speed (480 Mbit/s) host controller.
 - Enhanced Host Controller Interface (EHCI) 1.0 registers and data structures, for standard EHCI drivers.
-- Asynchronous schedule (control and bulk) and periodic schedule (interrupt and isochronous), walked in memory through a TL-UL host port.
+- Asynchronous schedule (control and bulk) and periodic schedule (interrupt and isochronous), walked in memory through a TL-UL host port, or an AXI4 manager port for systems with memory on AXI (Mocha).
 - Split transactions to full- and low-speed devices behind high-speed hubs.
 - 1 or 2 root-hub ports (parameter `NumPorts`; the registers have room for 8), each with port power control and overcurrent input, sharing one transaction engine.
 - Full- and low-speed devices on a root port handed to a companion OHCI controller (`usb_ohci`) by EHCI port routing (parameter `Companion`).
